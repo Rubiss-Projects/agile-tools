@@ -49,10 +49,9 @@ describe('AgingScatterTooltipCard', () => {
     const summary = screen.getByText('Normal work item');
     const card = summary.parentElement?.parentElement?.parentElement?.parentElement;
 
-    expect(card).toHaveStyle({
-      width: '19.5rem',
-      maxWidth: 'calc(100vw - 2rem)',
-    });
+    // Assert inline dimensions directly since getComputedStyle() resolves rem/vw calc() to px.
+    expect(card?.style.width).toBe('19.5rem');
+    expect(card?.style.maxWidth).toBe('calc(-2rem + 100vw)');
     expect(summary.parentElement).toHaveStyle({
       minWidth: '0px',
       flex: '1 1 auto',
