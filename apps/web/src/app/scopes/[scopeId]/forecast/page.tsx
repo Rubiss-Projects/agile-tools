@@ -11,7 +11,7 @@ import {
   SampleWindowRequestSchema,
   sampleWindowRequestFields,
   type NormalizedSampleWindow,
-} from '@agile-tools/shared';
+} from '@agile-tools/shared/sample-window';
 import { ThroughputChart } from '@/components/forecast/throughput-chart';
 import { ForecastForm } from '@/components/forecast/forecast-form';
 import { ForecastResults } from '@/components/forecast/forecast-results';
@@ -77,38 +77,50 @@ function parseSampleWindowFromLocation(): NormalizedSampleWindow {
 
 export default function ForecastPage() {
   const { scopeId } = useParams<{ scopeId: string }>();
+  return <ScopeForecast key={scopeId} scopeId={scopeId} />;
+}
 
+function ScopeForecast({ scopeId }: { scopeId: string }) {
   const [sampleWindow, setSampleWindow] = useState<NormalizedSampleWindow>(
     parseSampleWindowFromLocation,
   );
-  const [pinnedDataVersion, setPinnedDataVersion] = useState<string | null>(null);
+  const [requestedDataVersion, setRequestedDataVersion] = useState<string | null>(null);
   const [throughput, setThroughput] = useState<ThroughputResponse | null>(null);
-  const [throughputLoading, setThroughputLoading] = useState(true);
   const [throughputError, setThroughputError] = useState<string | null>(null);
+  const throughputLoading = !throughput && throughputError === null;
+  const dataVersion = throughput?.dataVersion ?? requestedDataVersion;
 
   const [forecastResponse, setForecastResponse] = useState<ForecastResponse | null>(null);
   const [lastForecastRequest, setLastForecastRequest] = useState<ForecastRequest | null>(null);
   const [forecastLoading, setForecastLoading] = useState(false);
   const [forecastError, setForecastError] = useState<string | null>(null);
 
+  function handleSampleWindowChange(next: NormalizedSampleWindow) {
+    // Pin subsequent windows to the last response without refetching that response.
+    setRequestedDataVersion(dataVersion);
+    setSampleWindow(next);
+    setThroughput(null);
+    setThroughputError(null);
+    setForecastResponse(null);
+    setLastForecastRequest(null);
+  }
+
   useEffect(() => {
     if (!scopeId) return;
     const controller = new AbortController();
     const params = new URLSearchParams();
     appendSampleWindowSearchParams(params, sampleWindow);
-    if (pinnedDataVersion) {
-      params.set('dataVersion', pinnedDataVersion);
+    if (requestedDataVersion) {
+      params.set('dataVersion', requestedDataVersion);
     }
 
-    setThroughputLoading(true);
-    setThroughputError(null);
     fetchWithSessionRecovery(`/api/v1/scopes/${scopeId}/throughput?${params.toString()}`, {
       signal: controller.signal,
     })
       .then(async (res) => {
         const body = (await res.json().catch(() => null)) as ProblemResponse | ThroughputResponse | null;
         if (res.status === 401) throw new Error('Authentication required. Please sign in.');
-        if (!res.ok) {
+        if (!res.ok || !body) {
           throw new Error(
             getProblemMessage(
               body as ProblemResponse | null,
@@ -121,29 +133,22 @@ export default function ForecastPage() {
       .then((data) => {
         if (controller.signal.aborted) return;
         setThroughput(data);
-        if (data.dataVersion && data.dataVersion !== pinnedDataVersion) {
-          setPinnedDataVersion(data.dataVersion);
-        }
-        setThroughputLoading(false);
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted || isAbortError(err)) return;
         setThroughputError(err instanceof Error ? err.message : 'Failed to load throughput.');
-        setThroughputLoading(false);
       });
 
     return () => {
       controller.abort();
     };
-  }, [pinnedDataVersion, sampleWindow, scopeId]);
+  }, [requestedDataVersion, sampleWindow, scopeId]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     appendSampleWindowSearchParams(params, sampleWindow);
     window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
-    setForecastResponse(null);
-    setLastForecastRequest(null);
   }, [sampleWindow]);
 
   async function handleForecast(request: ForecastRequest) {
@@ -153,7 +158,6 @@ export default function ForecastPage() {
     setLastForecastRequest(null);
 
     try {
-      const dataVersion = pinnedDataVersion ?? throughput?.dataVersion;
       const body = {
         ...request,
         ...(dataVersion ? { dataVersion } : {}),
@@ -256,7 +260,7 @@ export default function ForecastPage() {
           disabled={forecastLoading || throughputLoading}
           historicalWindowOptions={[30, 60, 90, 180, 365]}
           sampleWindow={sampleWindow}
-          onSampleWindowChange={setSampleWindow}
+          onSampleWindowChange={handleSampleWindowChange}
         />
         {forecastLoading && (
           <p style={{ marginTop: '0.85rem', color: palette.soft, fontSize: '0.875rem' }}>
@@ -282,7 +286,7 @@ export default function ForecastPage() {
           <EpicForecastPanel
             scopeId={scopeId}
             sampleWindow={sampleWindow}
-            dataVersion={pinnedDataVersion ?? throughput?.dataVersion ?? null}
+            dataVersion={dataVersion}
             disabled={throughputLoading}
           />
         </section>

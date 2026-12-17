@@ -3,6 +3,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 const { useParamsMock } = vi.hoisted(() => ({
   useParamsMock: vi.fn(() => ({ scopeId: 'scope-1' })),
@@ -10,10 +11,6 @@ const { useParamsMock } = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({
   useParams: useParamsMock,
-}));
-
-vi.mock('@/components/forecast/epic-forecast-panel', () => ({
-  EpicForecastPanel: () => <div data-testid="epic-forecast-panel" />,
 }));
 
 import ForecastPage from './page';
@@ -45,16 +42,46 @@ function throughputResponse(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function stubForecastApi(throughput: () => Promise<Response>) {
+  const fetchMock = vi.fn((url: string) => {
+    if (url.includes('/epic-forecasts?')) {
+      return Promise.resolve(jsonResponse({ targets: [], results: [], warnings: [] }));
+    }
+    return throughput();
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  window.history.replaceState(null, '', window.location.pathname);
   useParamsMock.mockReturnValue({ scopeId: 'scope-1' });
 });
 
 describe('ForecastPage', () => {
+  it('fetches each window once and pins the epic forecast to the returned snapshot', async () => {
+    const fetchMock = stubForecastApi(vi.fn()
+      .mockResolvedValueOnce(jsonResponse(throughputResponse({ dataVersion: 'sync-1' })))
+      .mockResolvedValueOnce(jsonResponse(throughputResponse({ historicalWindowDays: 30, dataVersion: 'sync-2' }))));
+
+    render(<ForecastPage />);
+    await screen.findByText(/no epic targets/i);
+    await userEvent.selectOptions(screen.getByLabelText('Historical window in days'), '30');
+    await screen.findByText(/forecast sample: 7 completed stories from last 30 days/i);
+
+    const base = '/api/v1/scopes/scope-1';
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      `${base}/throughput?sampleMode=rolling&historicalWindowDays=90`,
+      `${base}/epic-forecasts?sampleMode=rolling&historicalWindowDays=90&dataVersion=sync-1`,
+      `${base}/throughput?sampleMode=rolling&historicalWindowDays=30&dataVersion=sync-1`,
+      `${base}/epic-forecasts?sampleMode=rolling&historicalWindowDays=30&dataVersion=sync-2`,
+    ]);
+  });
+
   it('shows the server throughput message instead of a generic HTTP status', async () => {
-    vi.stubGlobal(
-      'fetch',
+    stubForecastApi(
       vi.fn().mockResolvedValueOnce(
         jsonResponse(
           {
@@ -76,8 +103,7 @@ describe('ForecastPage', () => {
   });
 
   it('explains that the current partial day is excluded from the forecast sample', async () => {
-    vi.stubGlobal(
-      'fetch',
+    stubForecastApi(
       vi.fn().mockResolvedValue(
         jsonResponse(throughputResponse({
           dataVersion: 'sync-1',
@@ -111,11 +137,9 @@ describe('ForecastPage', () => {
     const secondRequestPromise = new Promise<Response>((resolve) => {
       resolveSecond = resolve;
     });
-    const fetchMock = vi.fn()
+    const fetchMock = stubForecastApi(vi.fn()
       .mockReturnValueOnce(firstRequestPromise)
-      .mockReturnValueOnce(secondRequestPromise);
-
-    vi.stubGlobal('fetch', fetchMock);
+      .mockReturnValueOnce(secondRequestPromise));
 
     const { rerender } = render(<ForecastPage />);
 

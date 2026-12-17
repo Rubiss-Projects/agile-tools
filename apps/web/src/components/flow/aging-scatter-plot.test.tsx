@@ -2,28 +2,11 @@
 
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AgingScatterPlot, AgingScatterTooltipCard } from './aging-scatter-plot';
 import type { FlowAnalyticsViewModel } from '@/server/views/flow-analytics';
-
-const { responsiveScatterPlotMock } = vi.hoisted(() => ({
-  responsiveScatterPlotMock: vi.fn(),
-}));
-
-vi.mock('@nivo/scatterplot', async () => {
-  const ReactModule = await import('react');
-  return {
-    ResponsiveScatterPlot: (props: Record<string, unknown>) => {
-      responsiveScatterPlotMock(props);
-      return ReactModule.createElement('div', { 'data-testid': 'nivo-scatterplot' });
-    },
-  };
-});
-
-beforeEach(() => {
-  responsiveScatterPlotMock.mockClear();
-});
 
 describe('AgingScatterTooltipCard', () => {
   it('lets the summary column grow to fill the header row', () => {
@@ -63,7 +46,9 @@ describe('AgingScatterTooltipCard', () => {
 });
 
 describe('AgingScatterPlot', () => {
-  it('disables mesh hit testing so empty chart areas do not hover the nearest dot', () => {
+  it('shows details and selects items only on their dots, including by keyboard', async () => {
+    const user = userEvent.setup();
+    const onItemSelect = vi.fn();
     const viewModel: FlowAnalyticsViewModel = {
       series: [
         {
@@ -85,7 +70,16 @@ describe('AgingScatterPlot', () => {
           ],
         },
         { id: 'watch', data: [] },
-        { id: 'aging', data: [] },
+        { id: 'aging', data: [{
+          x: 25,
+          y: 1,
+          workItemId: 'work-item-2',
+          issueKey: 'AGILE-102',
+          summary: 'Aging work item',
+          currentStatus: 'In Progress',
+          onHoldNow: true,
+          agingZone: 'aging',
+        }] },
       ],
       columnSeries: [
         { id: 'normal', data: [] },
@@ -101,21 +95,34 @@ describe('AgingScatterPlot', () => {
       },
       columnAgingModels: [],
       columnNames: [],
-      sampleSize: 1,
+      sampleSize: 2,
       dataVersion: 'sync-1',
       syncedAt: new Date('2026-05-30T12:00:00Z').toISOString(),
     };
 
-    render(<AgingScatterPlot viewModel={viewModel} />);
+    render(<AgingScatterPlot viewModel={viewModel} onItemSelect={onItemSelect} />);
+    const chart = screen.getByRole('group', { name: 'Aging scatter plot' });
+    const normal = screen.getByRole('button', { name: /AGILE-101/ });
+    const aging = screen.getByRole('button', { name: /AGILE-102/ });
+    expect(chart).toHaveTextContent('Working days since started');
+    for (const label of ['p50', 'p70', 'p85']) expect(chart).toHaveTextContent(label);
+    expect(normal).toHaveAttribute('cy', '50%');
+    expect(aging).toHaveAttribute('cy', '0%');
 
-    expect(screen.getByTestId('nivo-scatterplot')).toBeInTheDocument();
-    expect(responsiveScatterPlotMock).toHaveBeenCalledTimes(1);
-    const props = responsiveScatterPlotMock.mock.calls[0]?.[0] as {
-      useMesh?: boolean;
-      layers?: unknown[];
-    };
-    expect(props.useMesh).toBe(false);
-    expect(props.layers).toContain('nodes');
-    expect(props.layers).not.toContain('mesh');
+    await user.hover(normal);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Normal work item');
+    await user.click(chart);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(onItemSelect).not.toHaveBeenCalled();
+
+    await user.click(normal);
+    expect(onItemSelect).toHaveBeenCalledWith('work-item-1', 'AGILE-101');
+    await user.keyboard('{ArrowUp}');
+    expect(aging).toHaveFocus();
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Aging work item');
+    await user.keyboard('{Enter}');
+    expect(onItemSelect).toHaveBeenLastCalledWith('work-item-2', 'AGILE-102');
+    await user.tab({ shift: true });
+    expect(document.body).toHaveFocus();
   });
 });

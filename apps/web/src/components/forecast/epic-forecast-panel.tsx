@@ -5,7 +5,7 @@ import {
   appendSampleWindowSearchParams,
   formatSampleWindowLabel,
   type NormalizedSampleWindow,
-} from '@agile-tools/shared';
+} from '@agile-tools/shared/sample-window';
 import type {
   EpicForecastResponse,
   EpicForecastTarget,
@@ -66,12 +66,14 @@ function dateOffset(days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+const dueDateFormatter = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+
 function formatDueDate(day: string): string {
-  return new Date(`${day}T12:00:00`).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  return dueDateFormatter.format(new Date(`${day}T12:00:00`));
 }
 
 function chanceTone(chance: number): 'positive' | 'warning' | 'danger' {
@@ -117,12 +119,13 @@ export function EpicForecastPanel({
         signal ? { signal } : undefined,
       );
       const body = (await res.json().catch(() => null)) as EpicForecastResponse | ProblemResponse | null;
+      if (signal?.aborted) return;
       if (!res.ok) {
         throw new Error(getProblemMessage(body as ProblemResponse | null, `HTTP ${res.status}`));
       }
       setResponse(body as EpicForecastResponse);
     } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') return;
+      if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
       setError(err instanceof Error ? err.message : 'Failed to load epic forecasts.');
     } finally {
       if (!signal?.aborted) {
@@ -132,12 +135,14 @@ export function EpicForecastPanel({
   }, [dataVersion, sampleWindow, scopeId]);
 
   useEffect(() => {
+    // Wait for the throughput snapshot before starting the simulation.
+    if (disabled) return;
     const controller = new AbortController();
     void loadEpicForecast(controller.signal);
     return () => {
       controller.abort();
     };
-  }, [loadEpicForecast]);
+  }, [disabled, loadEpicForecast]);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

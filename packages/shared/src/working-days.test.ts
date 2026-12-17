@@ -69,4 +69,12 @@ describe('working-day helpers', () => {
       ),
     ).toBeCloseTo(0.25, 5);
   });
+
+  it('counts local working hours across the spring daylight saving change', () => {
+    expect(differenceInWorkingDays(
+      new Date('2026-03-06T17:00:00Z'), // Friday noon
+      new Date('2026-03-10T10:00:00Z'), // Tuesday 6am
+      'America/New_York',
+    )).toBe(1.75);
+  });
 });

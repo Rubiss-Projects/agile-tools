@@ -8,6 +8,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./sample-window": {
+      "types": "./src/sample-window.ts",
+      "import": "./dist/sample-window.js",
+      "default": "./dist/sample-window.js"
+    },
     "./contracts/*": {
       "types": "./src/contracts/*.ts",
       "import": "./dist/contracts/*.js",

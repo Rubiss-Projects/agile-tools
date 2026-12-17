@@ -3,7 +3,7 @@
 import { ResponsiveLine } from '@nivo/line';
 import type { PointTooltipProps } from '@nivo/line';
 import type { ThroughputResponse } from '@agile-tools/shared/contracts/api';
-import { formatSampleWindowLabel } from '@agile-tools/shared';
+import { formatSampleWindowLabel } from '@agile-tools/shared/sample-window';
 import { noticeStyle, palette } from '@/components/app/chrome';
 
 type ThroughputSeries = {

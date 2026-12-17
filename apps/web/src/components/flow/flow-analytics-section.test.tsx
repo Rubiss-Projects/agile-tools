@@ -118,6 +118,8 @@ function columnFlowResponse() {
         workItemId: '11111111-1111-4111-8111-111111111111',
         issueKey: 'AGILE-101',
         summary: 'Selected story',
+        issueTypeId: 'story',
+        currentStatusId: '10',
         currentStatus: 'Selected for Development',
         currentColumn: 'Selected for Development',
         ageDays: 4,
@@ -131,6 +133,8 @@ function columnFlowResponse() {
         workItemId: '22222222-2222-4222-8222-222222222222',
         issueKey: 'AGILE-102',
         summary: 'In progress story',
+        issueTypeId: 'story',
+        currentStatusId: '11',
         currentStatus: 'In Progress',
         currentColumn: 'In Progress',
         ageDays: 8,
@@ -176,7 +180,8 @@ function holdFlowResponse() {
         workItemId: '22222222-2222-4222-8222-222222222222',
         issueKey: 'AGILE-202',
         summary: 'Waiting on vendor approval',
-        issueType: 'Story',
+        issueTypeId: 'bug',
+        issueType: 'Bug',
         currentStatus: 'On Hold',
         placement: 'off_board',
         holdStartedAt: new Date('2026-04-15T12:00:00Z').toISOString(),
@@ -188,6 +193,7 @@ function holdFlowResponse() {
         workItemId: '33333333-3333-4333-8333-333333333333',
         issueKey: 'AGILE-203',
         summary: 'Blocked in development',
+        issueTypeId: 'story',
         issueType: 'Story',
         currentStatus: 'Blocked',
         currentColumn: 'In Progress',
@@ -224,32 +230,14 @@ afterEach(() => {
 });
 
 describe('FlowAnalyticsSection', () => {
-  it('expands a grouped status selection into all matching status ids', async () => {
+  it('filters all grouped status ids locally and fetches again for a new timeframe', async () => {
     const user = userEvent.setup();
-    const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse({
-        scopeId: '11111111-1111-4111-8111-111111111111',
-        dataVersion: 'sync-1',
-        syncedAt: new Date('2026-04-19T12:00:00Z').toISOString(),
-        historicalWindowDays: 90,
-        sampleSize: 0,
-        warnings: [],
-        agingModel: {
-          metricBasis: 'cycle_time',
-          p50: 0,
-          p70: 0,
-          p85: 0,
-          sampleSize: 0,
-          lowConfidenceReason: 'No completed stories in history.',
-        },
-        points: [],
-      }),
-    );
+    const fetchMock = vi.fn(() => Promise.resolve(columnFlowResponse()));
     vi.stubGlobal('fetch', fetchMock);
 
     render(
       <FlowAnalyticsSection
-        scopeId="11111111-1111-4111-8111-111111111111"
+        scopeId={TEST_SCOPE_ID}
         filterOptions={{
           historicalWindows: [30, 60, 90, 180],
           statuses: [
@@ -261,21 +249,20 @@ describe('FlowAnalyticsSection', () => {
       />,
     );
 
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-    });
-
+    await screen.findByText('2 active items');
+    await user.click(screen.getByRole('checkbox', { name: /filter by status in progress/i }));
+    expect(screen.getByText('0 active items')).toBeVisible();
     await user.click(screen.getByRole('checkbox', { name: /filter by status backlog/i }));
+    expect(screen.getByText('2 active items')).toBeVisible();
+    await user.click(screen.getByLabelText('Aging only'));
+    expect(screen.getByText('1 active items')).toBeVisible();
+    await user.click(screen.getByLabelText('On-hold only'));
+    expect(screen.getByText('0 active items')).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-    });
-
-    const requestUrl = String(fetchMock.mock.calls[1]?.[0]);
-    expect(requestUrl).toContain('historicalWindowDays=90');
-    expect(requestUrl).toContain('statusIds=10');
-    expect(requestUrl).toContain('statusIds=11');
-    expect(requestUrl).not.toContain('statusIds=20');
+    await user.selectOptions(screen.getByLabelText('Historical timeframe'), '30');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenLastCalledWith(`/api/v1/scopes/${TEST_SCOPE_ID}/flow?historicalWindowDays=30`);
   });
 
   describe('filter persistence (per-scope localStorage)', () => {
@@ -291,7 +278,7 @@ describe('FlowAnalyticsSection', () => {
       ],
     };
 
-    it('rehydrates persisted filters and uses them on the first fetch', async () => {
+    it('applies persisted filters to the chart but only issue type to hold review', async () => {
       window.localStorage.setItem(
         `${STORAGE_PREFIX}${TEST_SCOPE_ID}`,
         JSON.stringify({
@@ -303,20 +290,15 @@ describe('FlowAnalyticsSection', () => {
         }),
       );
 
-      const fetchMock = vi.fn().mockResolvedValue(emptyFlowResponse());
+      const fetchMock = vi.fn().mockResolvedValue(holdFlowResponse());
       vi.stubGlobal('fetch', fetchMock);
 
       render(<FlowAnalyticsSection scopeId={TEST_SCOPE_ID} filterOptions={filterOptions} />);
 
-      await waitFor(() => {
-        expect(fetchMock).toHaveBeenCalledTimes(1);
-      });
-
-      const url = String(fetchMock.mock.calls[0]?.[0]);
-      expect(url).toContain('historicalWindowDays=30');
-      expect(url).toContain('issueTypeIds=story');
-      expect(url).toContain('statusIds=10');
-      expect(url).toContain('agingOnly=true');
+      await screen.findByText('0 active items');
+      expect(screen.getByLabelText('Aging only')).toBeChecked();
+      expect(screen.getByRole('button', { name: /hold review.*1 current hold item/i })).toBeVisible();
+      expect(fetchMock).toHaveBeenCalledExactlyOnceWith(`/api/v1/scopes/${TEST_SCOPE_ID}/flow?historicalWindowDays=30`);
     });
 
     it('discards persisted filters when every stored id has dropped from current options', async () => {

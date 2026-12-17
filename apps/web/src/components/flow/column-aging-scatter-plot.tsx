@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { AgingScatterTooltipCard } from './aging-scatter-plot';
 import type { ColumnScatterDatum, FlowAnalyticsViewModel, ScatterDatum } from '@/server/views/flow-analytics';
 import { palette } from '@/components/app/chrome';
@@ -18,7 +18,7 @@ interface ColumnAgingScatterPlotProps {
   height?: number;
 }
 
-export function ColumnAgingScatterPlot({
+export const ColumnAgingScatterPlot = memo(function ColumnAgingScatterPlot({
   viewModel,
   onItemSelect,
   hideEmptyColumns = false,
@@ -263,7 +263,7 @@ export function ColumnAgingScatterPlot({
       ) : null}
     </div>
   );
-}
+});
 
 function toScatterDatum(point: ColumnScatterDatum): ScatterDatum {
   return {

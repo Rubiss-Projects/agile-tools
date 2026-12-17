@@ -8,7 +8,7 @@ import {
   MIN_SAMPLE_WINDOW_DAYS,
   sampleWindowRequestFields,
   type NormalizedSampleWindow,
-} from '@agile-tools/shared';
+} from '@agile-tools/shared/sample-window';
 import { buttonStyle, checkboxChipStyle, fieldLabelStyle, insetPanelStyle, noticeStyle, inputStyle, selectStyle, selectionControlStyle } from '@/components/app/chrome';
 
 interface ForecastFormProps {

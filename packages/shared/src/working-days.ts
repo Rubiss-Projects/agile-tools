@@ -89,25 +89,13 @@ function getUtcWeekDay(day: string): number {
   return new Date(Date.UTC(year, month - 1, date)).getUTCDay();
 }
 
-function differenceInCalendarDays(startDay: string, endDay: string): number {
-  const { year: startYear, month: startMonth, date: startDate } = parseLocalDate(startDay);
-  const { year: endYear, month: endMonth, date: endDate } = parseLocalDate(endDay);
-  const startMs = Date.UTC(startYear, startMonth - 1, startDate);
-  const endMs = Date.UTC(endYear, endMonth - 1, endDate);
-  return Math.round((endMs - startMs) / MS_PER_DAY);
-}
-
-function countWorkingDaysInClosedRange(startDay: string, endDay: string): number {
-  if (endDay < startDay) {
-    return 0;
-  }
-
-  const totalDays = differenceInCalendarDays(startDay, endDay) + 1;
+function countWeekdays(firstWeekday: number, totalDays: number): number {
+  if (totalDays <= 0) return 0;
   const fullWeeks = Math.floor(totalDays / 7);
   const remainder = totalDays % 7;
 
   let count = fullWeeks * 5;
-  let weekDay = getUtcWeekDay(startDay);
+  let weekDay = firstWeekday;
 
   for (let i = 0; i < remainder; i++) {
     if (weekDay !== 0 && weekDay !== 6) {
@@ -130,7 +118,15 @@ function getLocalDay(date: Date, timezone: string): string {
   return `${year}-${month}-${day}`;
 }
 
-function getLocalDayFraction(date: Date, timezone: string): { day: string; fraction: number } {
+function getLocalDayFraction(date: Date, timezone: string) {
+  if (timezone === 'UTC') {
+    const day = Math.floor(date.getTime() / MS_PER_DAY);
+    return {
+      day,
+      weekday: date.getUTCDay(),
+      fraction: (date.getTime() - day * MS_PER_DAY) / MS_PER_DAY,
+    };
+  }
   const parts = getDateTimeFormatter(timezone).formatToParts(date);
   const year = parts.find((part) => part.type === 'year')?.value;
   const month = parts.find((part) => part.type === 'month')?.value;
@@ -149,8 +145,12 @@ function getLocalDayFraction(date: Date, timezone: string): { day: string; fract
     Number(second) * 1000 +
     date.getUTCMilliseconds();
 
+  // Use the local calendar date as a day number. DST changes the length of
+  // a day in elapsed time, but each weekday still counts as one working day.
+  const midnight = Date.UTC(Number(year), Number(month) - 1, Number(day));
   return {
-    day: `${year}-${month}-${day}`,
+    day: midnight / MS_PER_DAY,
+    weekday: new Date(midnight).getUTCDay(),
     fraction: timeOfDayMs / MS_PER_DAY,
   };
 }
@@ -184,14 +184,11 @@ export function bucketToPreviousWorkingDay(day: string): string {
  * The start date is excluded and the end date is included.
  */
 export function countWorkingDaysBetweenDates(startDay: string, endDay: string): number {
-  parseLocalDate(startDay);
-  parseLocalDate(endDay);
-
-  if (endDay <= startDay) {
-    return 0;
-  }
-
-  return countWorkingDaysInClosedRange(addCalendarDays(startDay, 1), endDay);
+  const start = parseLocalDate(startDay);
+  const end = parseLocalDate(endDay);
+  const startMs = Date.UTC(start.year, start.month - 1, start.date);
+  const endMs = Date.UTC(end.year, end.month - 1, end.date);
+  return countWeekdays((new Date(startMs).getUTCDay() + 1) % 7, (endMs - startMs) / MS_PER_DAY);
 }
 
 export function addWorkingDaysToDate(date: Date, workingDays: number, timezone: string): string {
@@ -237,24 +234,13 @@ export function differenceInWorkingDays(start: Date, end: Date, timezone: string
   const startLocal = getLocalDayFraction(start, normalizedTimezone);
   const endLocal = getLocalDayFraction(end, normalizedTimezone);
 
+  const startIsWeekday = startLocal.weekday !== 0 && startLocal.weekday !== 6;
   if (startLocal.day === endLocal.day) {
-    if (isWeekendDate(startLocal.day)) {
-      return 0;
-    }
-    return Math.max(0, endLocal.fraction - startLocal.fraction);
+    return startIsWeekday ? Math.max(0, endLocal.fraction - startLocal.fraction) : 0;
   }
 
-  let total = 0;
-
-  if (!isWeekendDate(startLocal.day)) {
-    total += 1 - startLocal.fraction;
-  }
-
-  total += countWorkingDaysBetweenDates(startLocal.day, addCalendarDays(endLocal.day, -1));
-
-  if (!isWeekendDate(endLocal.day)) {
-    total += endLocal.fraction;
-  }
-
-  return total;
+  const firstDay = startIsWeekday ? 1 - startLocal.fraction : 0;
+  const wholeDays = countWeekdays((startLocal.weekday + 1) % 7, endLocal.day - startLocal.day - 1);
+  const lastDay = endLocal.weekday !== 0 && endLocal.weekday !== 6 ? endLocal.fraction : 0;
+  return firstDay + wholeDays + lastDay;
 }

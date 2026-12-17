@@ -7,7 +7,6 @@ import {
   queryCurrentWorkItems,
   queryHoldReviewItems,
   queryHoldStatusOptions,
-  getLatestAgingThresholds,
   getLatestAgingThresholdModel,
   getBoardColumnMappingsForDataVersion,
 } from '@agile-tools/db';
@@ -25,6 +24,7 @@ import {
 import { requireWorkspaceContext } from '@/server/auth';
 import { ResponseError } from '@/server/errors';
 import { withHttpMetrics } from '@/server/route-metrics';
+import { filterFlowAnalytics } from '@/server/views/flow-analytics';
 import { selectInScopeColumnAgingModels } from './column-aging-scope';
 
 const DEFAULT_HISTORICAL_WINDOW = 90;
@@ -95,24 +95,22 @@ async function handleGET(
       } satisfies FlowAnalyticsResponse);
     }
 
-    // Load aging thresholds for work item zone classification, and the full model for the response.
-    const [agingThresholds, agingModelRow, columnMappings] = await Promise.all([
-      getLatestAgingThresholds(db, scopeId, { dataVersion: effectiveDataVersion }),
+    const [agingModelRow, columnMappings, holdStatusOptions] = await Promise.all([
       getLatestAgingThresholdModel(db, scopeId, { dataVersion: effectiveDataVersion }),
       getBoardColumnMappingsForDataVersion(db, scopeId, effectiveDataVersion),
+      queryHoldStatusOptions(db, scopeId, {
+        dataVersion: effectiveDataVersion,
+        startStatusIds: scope.startStatusIds,
+        doneStatusIds: scope.doneStatusIds,
+      }),
     ]);
-    const holdStatusOptions = await queryHoldStatusOptions(db, scopeId, {
-      dataVersion: effectiveDataVersion,
-      startStatusIds: scope.startStatusIds,
-      doneStatusIds: scope.doneStatusIds,
-    });
 
     // Query active work items for this scope.
     const [items, holdItemsRaw] = await Promise.all([
       queryCurrentWorkItems(db, scopeId, {
         dataVersion: effectiveDataVersion,
         timezone: scope.timezone,
-        ...(agingThresholds ? { agingThresholds } : {}),
+        ...(agingModelRow ? { agingThresholds: agingModelRow } : {}),
         ...(columnMappings.length > 0 ? { columnMappings } : {}),
       }),
       queryHoldReviewItems(db, scopeId, {
@@ -122,25 +120,6 @@ async function handleGET(
         holdStatusOptions,
       }),
     ]);
-
-    // Apply optional filters.
-    let filtered = items;
-    if (issueTypeIds.length > 0) {
-      filtered = filtered.filter((i) => issueTypeIds.includes(i.issueTypeId));
-    }
-    if (statusIds.length > 0) {
-      filtered = filtered.filter((i) => statusIds.includes(i.currentStatusId));
-    }
-    if (agingOnly) {
-      filtered = filtered.filter((i) => i.agingZone !== 'normal');
-    }
-    if (onHoldOnly) {
-      filtered = filtered.filter((i) => i.onHoldNow);
-    }
-    let filteredHoldItems = holdItemsRaw;
-    if (issueTypeIds.length > 0) {
-      filteredHoldItems = filteredHoldItems.filter((item) => issueTypeIds.includes(item.issueTypeId));
-    }
 
     const agingModel: AgingModel = agingModelRow
       ? {
@@ -178,11 +157,13 @@ async function handleGET(
     );
     const columnAgingModelByName = new Map(columnAgingModels.map((model) => [model.columnName, model]));
 
-    const points: FlowPoint[] = filtered.map((item) => ({
+    const points: FlowPoint[] = items.map((item) => ({
       workItemId: item.workItemId,
       issueKey: item.issueKey,
       summary: item.summary,
+      issueTypeId: item.issueTypeId,
       issueType: item.issueTypeName,
+      currentStatusId: item.currentStatusId,
       currentStatus: item.currentStatusName,
       currentColumn: item.currentColumn,
       ...(item.assigneeName ? { assigneeName: item.assigneeName } : {}),
@@ -202,10 +183,11 @@ async function handleGET(
       agingZone: item.agingZone,
       jiraUrl: item.directUrl,
     }));
-    const holdItems: HoldReviewItem[] = filteredHoldItems.map((item) => ({
+    const holdItems: HoldReviewItem[] = holdItemsRaw.map((item) => ({
       workItemId: item.workItemId,
       issueKey: item.issueKey,
       summary: item.summary,
+      issueTypeId: item.issueTypeId,
       issueType: item.issueTypeName,
       currentStatus: item.currentStatusName,
       ...(item.currentColumn ? { currentColumn: item.currentColumn } : {}),
@@ -217,21 +199,21 @@ async function handleGET(
       totalHoldHours: item.totalHoldHours,
       jiraUrl: item.directUrl,
     }));
-    metricResult = 'success';
-    metricItemCount = points.length;
-
-    return Response.json({
+    const response = filterFlowAnalytics({
       scopeId,
       dataVersion: effectiveDataVersion,
       syncedAt: syncedAt.toISOString(),
       historicalWindowDays,
-      sampleSize: filtered.length,
+      sampleSize: points.length,
       warnings,
       agingModel,
       columnAgingModels,
       points,
       holdItems,
-    } satisfies FlowAnalyticsResponse);
+    }, { issueTypeIds, statusIds, agingOnly, onHoldOnly });
+    metricResult = 'success';
+    metricItemCount = response.sampleSize;
+    return Response.json(response, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err) {
     if (err instanceof ResponseError) {
       metricResult = 'response_error';

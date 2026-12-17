@@ -1001,7 +1001,11 @@ components:
           type: string
         summary:
           type: string
+        issueTypeId:
+          type: string
         issueType:
+          type: string
+        currentStatusId:
           type: string
         currentStatus:
           type: string
@@ -1042,6 +1046,8 @@ components:
         issueKey:
           type: string
         summary:
+          type: string
+        issueTypeId:
           type: string
         issueType:
           type: string

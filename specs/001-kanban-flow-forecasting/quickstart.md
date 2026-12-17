@@ -106,7 +106,8 @@ If validating only the MVP slice, stop after the Connection And Sync journey. Th
 
 - Open the flow view after the first sync completes.
 - Confirm that active work items appear from local projections rather than live Jira data.
-- Apply historical-window, workflow-status, issue-type, `aging only`, and `on hold only` filters.
+- Change the workflow status, issue type, `Aging only`, and `On-hold only` filters. Within the first minute these reuse the loaded snapshot. Only issue type narrows the hold review list.
+- Change the historical window and confirm a fresh request loads the selected timeframe. Filtering after a minute also refreshes the snapshot to pick up scheduled syncs.
 - Open an item detail view and confirm age is shown in working days, alongside hold periods and lifecycle timeline values.
 
 ### 3. Story-Count Monte Carlo Forecasting
