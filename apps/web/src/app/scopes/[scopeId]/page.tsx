@@ -227,9 +227,9 @@ export default async function ScopePage({
   }
 
   return (
-    <main style={pageShellStyle}>
+    <main id="main" style={pageShellStyle}>
       <Breadcrumbs items={[{ label: 'Scope' }]} actions={navActions} />
-      <section style={{ ...heroCardStyle, padding: '1.1rem 1.4rem', borderRadius: '20px', borderTopWidth: '1px' }}>
+      <section style={{ ...heroCardStyle, paddingBlock: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.75rem', flexWrap: 'wrap' }}>
             <p style={eyebrowStyle}>Flow Scope</p>

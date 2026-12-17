@@ -287,6 +287,26 @@ function issueUrl(issueKey: string): string {
   return `${LOCAL_DEMO_BASE_URL}/browse/${issueKey}`;
 }
 
+function completionsOnDay(dayOffset: number) {
+  if (dayOffset < 2 || dayOffset > 88 || dayOffset % 7 === 0) return 0;
+  return dayOffset % 13 === 0 ? 2 : 1;
+}
+
+/** Public preview of the fixtures, independent of any workspace or database. */
+export function getDemoPreview() {
+  return {
+    boardName: LOCAL_DEMO_BOARD_NAME,
+    dailyCounts: Array.from({ length: 30 }, (_, index) => completionsOnDay(30 - index)),
+    stories: ACTIVE_ITEM_SPECS.flatMap((item) => item.startedDaysAgo === null ? [] : [{
+      key: item.issueKey,
+      summary: item.summary,
+      status: getDemoStatusName(item.currentStatusId),
+      days: item.startedDaysAgo,
+      holdDays: item.holdPeriods.find((period) => period.endedDaysAgo == null)?.startedDaysAgo ?? 0,
+    }]),
+  };
+}
+
 function buildCompletedDemoItems(syncFinishedAt: Date) {
   const items: Array<{
     id: string;
@@ -309,7 +329,7 @@ function buildCompletedDemoItems(syncFinishedAt: Date) {
   }> = [];
 
   for (let dayOffset = 88; dayOffset >= 2; dayOffset--) {
-    const completionsForDay = dayOffset % 7 === 0 ? 0 : dayOffset % 13 === 0 ? 2 : 1;
+    const completionsForDay = completionsOnDay(dayOffset);
 
     for (let slot = 0; slot < completionsForDay; slot += 1) {
       const index = items.length + 1;

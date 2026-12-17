@@ -1,0 +1,36 @@
+.active, .archived {
+  overflow-wrap: anywhere;
+}
+
+.active {
+  grid-template-columns: 2.5rem minmax(0, 1.2fr) repeat(3, minmax(110px, 0.35fr)) minmax(8rem, auto);
+}
+
+.active > form {
+  grid-column: 2 / -1;
+}
+
+.archived {
+  grid-template-columns: minmax(8rem, 0.3fr) minmax(0, 1fr) minmax(9rem, 0.3fr) minmax(10rem, auto);
+}
+
+@media (max-width: 1023px) {
+  .active {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+  }
+
+  .metric, .actions, .active > form {
+    grid-column: 1 / -1;
+  }
+
+  .metric {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .archived {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

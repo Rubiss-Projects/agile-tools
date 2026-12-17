@@ -10,13 +10,13 @@ interface BrandMarkProps {
 const shellStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
-  gap: '0.75rem',
+  gap: '0.55rem',
   minWidth: 0,
 };
 
 const logoStyle: CSSProperties = {
-  width: 'clamp(2.2rem, 5vw, 3rem)',
-  height: 'clamp(2.2rem, 5vw, 3rem)',
+  width: '1.85rem',
+  height: '1.85rem',
   objectFit: 'contain',
   flex: '0 0 auto',
 };
@@ -31,8 +31,8 @@ const logoFallbackStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  borderRadius: '14px',
-  background: 'var(--color-accent)',
+  borderRadius: '7px',
+  background: 'var(--color-button-primary-bg)',
   color: 'var(--color-button-primary-text)',
   fontFamily: 'var(--font-label)',
   fontSize: '1rem',
@@ -43,9 +43,10 @@ const textStyle: CSSProperties = {
   minWidth: 0,
   color: 'var(--color-ink)',
   fontFamily: 'var(--font-display)',
-  fontSize: 'clamp(2.2rem, 5vw, 3.35rem)',
-  fontWeight: 700,
-  lineHeight: 0.98,
+  fontSize: 'clamp(1.12rem, 2.2vw, 1.35rem)',
+  fontWeight: 650,
+  letterSpacing: '-0.035em',
+  lineHeight: 1.1,
   overflowWrap: 'anywhere',
 };
 
@@ -70,6 +71,12 @@ export function BrandMark({ branding, heading = false, style }: BrandMarkProps) 
     </span>
   ) : logoUrl ? (
     <img src={logoUrl} alt="" aria-hidden="true" style={logoStyle} />
+  ) : branding.name === 'Agile Tools' ? (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="var(--color-accent)" style={logoStyle}>
+      <rect x="2" y="2" width="20" height="5.5" rx="2.75" />
+      <rect x="2" y="9" width="14" height="5.5" rx="2.75" />
+      <rect x="2" y="16" width="8" height="5.5" rx="2.75" />
+    </svg>
   ) : (
     <span aria-hidden="true" style={logoFallbackStyle}>
       {branding.name.trim().slice(0, 1).toUpperCase()}

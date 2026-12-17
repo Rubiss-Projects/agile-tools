@@ -1,7 +1,6 @@
 'use client';
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode, type SVGProps } from 'react';
-import type { CSSProperties } from 'react';
 import {
   THEME_MEDIA_QUERY,
   THEME_STORAGE_KEY,
@@ -18,55 +17,6 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
-
-const dockStyle: CSSProperties = {
-  position: 'fixed',
-  top: '1rem',
-  right: '1rem',
-  zIndex: 100,
-  display: 'flex',
-  justifyContent: 'flex-end',
-};
-
-const controlShellStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '2px',
-  padding: '3px',
-  borderRadius: '9999px',
-  border: '1px solid var(--color-line-strong)',
-  background: 'var(--color-panel)',
-  boxShadow: 'var(--shadow-soft)',
-  backdropFilter: 'blur(18px)',
-};
-
-const srOnlyStyle: CSSProperties = {
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: 'hidden',
-  clip: 'rect(0, 0, 0, 0)',
-  whiteSpace: 'nowrap',
-  border: 0,
-};
-
-function readInitialPreference(): ThemePreference {
-  if (typeof document === 'undefined') {
-    return 'system';
-  }
-
-  return normalizeThemePreference(document.documentElement.dataset.themePreference);
-}
-
-function readInitialResolvedTheme(): ResolvedTheme {
-  if (typeof document === 'undefined') {
-    return 'light';
-  }
-
-  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-}
 
 function applyTheme(preference: ThemePreference): ResolvedTheme {
   const prefersDark = window.matchMedia(THEME_MEDIA_QUERY).matches;
@@ -86,10 +36,16 @@ function applyTheme(preference: ThemePreference): ResolvedTheme {
 }
 
 export function AppThemeProvider({ children }: { children: ReactNode }) {
-  const [preference, setPreferenceState] = useState<ThemePreference>(readInitialPreference);
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(readInitialResolvedTheme);
+  const [preference, setPreferenceState] = useState<ThemePreference | null>(null);
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('light');
 
   useEffect(() => {
+    // The head script has already applied the saved theme before hydration.
+    if (preference === null) {
+      setPreferenceState(normalizeThemePreference(document.documentElement.dataset.themePreference));
+      return;
+    }
+
     setResolvedTheme(applyTheme(preference));
 
     const mediaQuery = window.matchMedia(THEME_MEDIA_QUERY);
@@ -105,24 +61,17 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
-      preference,
+      preference: preference ?? 'system',
       resolvedTheme,
       setPreference: setPreferenceState,
     }),
     [preference, resolvedTheme],
   );
 
-  return (
-    <ThemeContext.Provider value={value}>
-      {children}
-      <div style={dockStyle}>
-        <ThemeSwitcher />
-      </div>
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
-function ThemeSwitcher() {
+export function ThemeSwitcher() {
   const { preference, setPreference } = useTheme();
 
   const options: ReadonlyArray<{ value: ThemePreference; label: string; Icon: (props: SVGProps<SVGSVGElement>) => ReactNode }> = [
@@ -132,7 +81,7 @@ function ThemeSwitcher() {
   ];
 
   return (
-    <div role="group" aria-label="Color theme" style={controlShellStyle}>
+    <div role="group" aria-label="Color theme" className="theme-switcher">
       {options.map(({ value, label, Icon }) => {
         const active = value === preference;
 
@@ -144,23 +93,8 @@ function ThemeSwitcher() {
             aria-pressed={active}
             aria-label={label}
             title={label}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 28,
-              height: 28,
-              borderRadius: '9999px',
-              border: 'none',
-              background: active ? 'var(--color-accent-soft)' : 'transparent',
-              color: active ? 'var(--color-accent-strong)' : 'var(--color-text-soft)',
-              cursor: 'pointer',
-              padding: 0,
-              transition: 'background-color 160ms ease, color 160ms ease',
-            }}
           >
-            <Icon aria-hidden="true" width={16} height={16} />
-            <span style={srOnlyStyle}>{label}</span>
+            <Icon aria-hidden="true" width={18} height={18} />
           </button>
         );
       })}
