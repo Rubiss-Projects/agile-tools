@@ -49,7 +49,7 @@ describe('POST /api/local/bootstrap', () => {
     process.env = ORIGINAL_ENV;
   });
 
-  it('creates a local admin session and redirects to the requested path', async () => {
+  it.each(['localhost', '127.0.0.1'])('creates an admin session and stays on %s after form submission', async (host) => {
     const formData = new FormData();
     formData.set('mode', 'admin');
     formData.set('next', '/admin/jira');
@@ -57,13 +57,13 @@ describe('POST /api/local/bootstrap', () => {
     const response = await POST(
       new NextRequest('http://localhost/api/local/bootstrap', {
         method: 'POST',
-        headers: { Origin: 'http://localhost' },
+        headers: { Host: host, Origin: `http://${host}` },
         body: formData,
       }),
     );
 
     expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe('http://localhost/admin/jira');
+    expect(response.headers.get('location')).toBe(`http://${host}/admin/jira`);
 
     const setCookie = response.headers.get('set-cookie');
     expect(setCookie).toContain('agile_session=');

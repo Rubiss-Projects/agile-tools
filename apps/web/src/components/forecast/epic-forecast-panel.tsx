@@ -25,6 +25,7 @@ import {
   statValueStyle,
 } from '@/components/app/chrome';
 import { fetchWithSessionRecovery } from '@/lib/session-recovery';
+import styles from './epic-forecast-panel.module.css';
 
 interface EpicForecastPanelProps {
   scopeId: string;
@@ -457,6 +458,7 @@ export function EpicForecastPanel({
             const draft = target && editingTargetId === target.id ? editDraft : null;
             return (
               <article
+                className={styles.active}
                 key={result.targetId}
                 onDragOver={(event) => {
                   if (busy || !draggedTargetId) return;
@@ -495,7 +497,6 @@ export function EpicForecastPanel({
                   ...statCardStyle,
                   display: 'grid',
                   gap: '0.9rem',
-                  gridTemplateColumns: '2.5rem minmax(0, 1.2fr) repeat(3, minmax(110px, 0.35fr)) minmax(8rem, auto)',
                   alignItems: 'center',
                   outline: dragOverTargetId === result.targetId ? `2px solid ${palette.accentStrong}` : undefined,
                   opacity: draggedTargetId === result.targetId ? 0.72 : 1,
@@ -536,7 +537,6 @@ export function EpicForecastPanel({
                       void saveTargetEdit(target);
                     }}
                     style={{
-                      gridColumn: '2 / -1',
                       display: 'grid',
                       gap: '0.75rem',
                     }}
@@ -622,7 +622,7 @@ export function EpicForecastPanel({
                   </form>
                 ) : (
                   <>
-                <div style={{ minWidth: 0 }}>
+                <div>
                   <p style={{ ...statLabelStyle, marginBottom: '0.35rem' }}>
                     {target?.directUrl ? (
                       <a
@@ -638,13 +638,13 @@ export function EpicForecastPanel({
                   </p>
                   <p style={{ margin: 0, color: palette.ink, fontWeight: 700 }}>{result.summary}</p>
                 </div>
-                <div>
+                <div className={styles.metric}>
                   <p style={statLabelStyle}>Due</p>
                   <p style={{ margin: '0.35rem 0 0', color: palette.text, fontWeight: 700 }}>
                     {formatDueDate(result.dueDate)}
                   </p>
                 </div>
-                <div>
+                <div className={styles.metric}>
                   <p style={statLabelStyle}>Stories</p>
                   <p style={{ margin: '0.35rem 0 0', color: palette.text, fontWeight: 700 }}>
                     {result.remainingStoryCount}
@@ -655,7 +655,7 @@ export function EpicForecastPanel({
                     </p>
                   ) : null}
                 </div>
-                <div>
+                <div className={styles.metric}>
                   <p style={statLabelStyle}>Chance</p>
                   <p
                     title={`Chance is the share of Monte Carlo simulations that complete cumulative stories by the due date.\n${percentileSummary}`}
@@ -670,6 +670,7 @@ export function EpicForecastPanel({
                   </p>
                 </div>
                 <div
+                  className={styles.actions}
                   onPointerDown={(event) => {
                     event.stopPropagation();
                     setDraggedTargetId(null);
@@ -763,9 +764,9 @@ export function EpicForecastPanel({
             {archivedTargets.map((target) => (
               <div
                 key={target.id}
+                className={styles.archived}
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'minmax(8rem, 0.3fr) minmax(0, 1fr) minmax(9rem, 0.3fr) minmax(10rem, auto)',
                   gap: '0.75rem',
                   alignItems: 'center',
                   color: palette.muted,

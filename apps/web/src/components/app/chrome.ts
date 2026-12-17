@@ -37,7 +37,7 @@ export const palette = {
 };
 
 const transition =
-  'background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease';
+  'background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, translate 150ms ease, scale 90ms ease';
 
 export const appBodyStyle: CSSProperties = {
   margin: 0,
@@ -49,30 +49,29 @@ export const appBodyStyle: CSSProperties = {
 };
 
 export const pageShellStyle: CSSProperties = {
-  padding: '4.5rem 1.5rem 4rem',
-  maxWidth: '1180px',
+  padding: '1.5rem 0 4rem',
+  width: 'min(80rem, 100% - 2 * var(--page-margin))',
   margin: '0 auto',
   position: 'relative',
 };
 
 export const heroCardStyle: CSSProperties = {
-  padding: 'clamp(1.75rem, 3vw, 2.5rem)',
-  borderRadius: '32px',
+  padding: 'clamp(1.1rem, 2.5vw, 2rem)',
+  borderRadius: '14px',
   background: palette.panel,
-  border: `1px solid ${palette.lineStrong}`,
-  borderTop: `4px solid ${palette.accent}`,
-  boxShadow: palette.shadowCard,
-  backdropFilter: 'blur(18px)',
+  border: `1px solid ${palette.line}`,
+  boxShadow: palette.shadowSoft,
   transition,
 };
 
 export const heroTitleStyle: CSSProperties = {
-  margin: '0.9rem 0 0',
+  margin: '0.5rem 0 0',
   fontFamily: 'var(--font-display)',
-  fontSize: 'clamp(2.2rem, 5vw, 3.35rem)',
-  fontWeight: 700,
+  fontSize: 'clamp(2rem, 4vw, 2.75rem)',
+  fontWeight: 600,
   letterSpacing: '-0.045em',
-  lineHeight: 0.98,
+  lineHeight: 1.1,
+  overflowWrap: 'anywhere',
   color: palette.ink,
 };
 
@@ -80,33 +79,32 @@ export const eyebrowStyle: CSSProperties = {
   margin: 0,
   fontFamily: 'var(--font-label)',
   fontSize: '0.74rem',
-  letterSpacing: '0.18em',
+  letterSpacing: '0.07em',
   textTransform: 'uppercase',
   color: palette.accentStrong,
-  fontWeight: 700,
+  fontWeight: 600,
 };
 
 export const heroCopyStyle: CSSProperties = {
   margin: '1rem 0 0',
   maxWidth: '44rem',
   color: palette.muted,
-  lineHeight: 1.75,
+  lineHeight: 1.55,
   fontSize: '1rem',
 };
 
 export const statGridStyle: CSSProperties = {
   display: 'grid',
-  gap: '1rem',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-  marginTop: '1.65rem',
+  gap: '0.75rem',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
+  marginTop: '1.25rem',
 };
 
 export const statCardStyle: CSSProperties = {
   padding: '1rem 1.1rem 1.05rem',
-  borderRadius: '20px',
+  borderRadius: '9px',
   border: `1px solid ${palette.line}`,
   background: palette.panelAlt,
-  backdropFilter: 'blur(12px)',
   transition,
 };
 
@@ -114,34 +112,34 @@ export const statLabelStyle: CSSProperties = {
   margin: 0,
   fontFamily: 'var(--font-label)',
   fontSize: '0.72rem',
-  letterSpacing: '0.14em',
+  letterSpacing: '0.07em',
   textTransform: 'uppercase',
   color: palette.soft,
-  fontWeight: 700,
+  fontWeight: 600,
 };
 
 export const statValueStyle: CSSProperties = {
   margin: '0.45rem 0 0',
   fontFamily: 'var(--font-display)',
   fontSize: '1.45rem',
-  fontWeight: 700,
+  fontWeight: 600,
   color: palette.ink,
   letterSpacing: '-0.03em',
 };
 
 export const sectionStackStyle: CSSProperties = {
   display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr)',
   gap: '1.3rem',
-  marginTop: '1.65rem',
+  marginTop: '1.25rem',
 };
 
 export const sectionCardStyle: CSSProperties = {
-  padding: '1.4rem',
-  borderRadius: '28px',
-  border: `1px solid ${palette.lineStrong}`,
+  padding: 'clamp(1rem, 2.5vw, 1.75rem)',
+  borderRadius: '14px',
+  border: `1px solid ${palette.line}`,
   background: palette.panel,
   boxShadow: palette.shadowSoft,
-  backdropFilter: 'blur(18px)',
   transition,
 };
 
@@ -158,14 +156,15 @@ export const sectionTitleStyle: CSSProperties = {
   margin: 0,
   color: palette.ink,
   fontFamily: 'var(--font-display)',
-  fontSize: '1.6rem',
+  fontSize: '1.45rem',
+  fontWeight: 600,
   letterSpacing: '-0.03em',
 };
 
 export const sectionCopyStyle: CSSProperties = {
   margin: '0.4rem 0 0',
   color: palette.muted,
-  lineHeight: 1.7,
+  lineHeight: 1.55,
   fontSize: '0.95rem',
 };
 
@@ -174,12 +173,13 @@ export const listStyle: CSSProperties = {
   padding: 0,
   margin: 0,
   display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr)',
   gap: '0.85rem',
 };
 
 export const itemCardStyle: CSSProperties = {
   padding: '1rem 1.1rem',
-  borderRadius: '22px',
+  borderRadius: '10px',
   border: `1px solid ${palette.line}`,
   background: palette.panelAlt,
   transition,
@@ -187,7 +187,7 @@ export const itemCardStyle: CSSProperties = {
 
 export const insetPanelStyle: CSSProperties = {
   padding: '1rem',
-  borderRadius: '20px',
+  borderRadius: '9px',
   border: `1px solid ${palette.line}`,
   background: palette.panelAlt,
   transition,
@@ -198,10 +198,10 @@ export const fieldLabelStyle: CSSProperties = {
   marginBottom: '0.4rem',
   fontFamily: 'var(--font-label)',
   fontSize: '0.74rem',
-  letterSpacing: '0.15em',
+  letterSpacing: '0.07em',
   textTransform: 'uppercase',
   color: palette.soft,
-  fontWeight: 700,
+  fontWeight: 600,
 };
 
 export const helperTextStyle: CSSProperties = {
@@ -214,19 +214,18 @@ export const helperTextStyle: CSSProperties = {
 export const inputStyle: CSSProperties = {
   width: '100%',
   boxSizing: 'border-box',
-  borderRadius: '14px',
+  borderRadius: '8px',
   border: `1px solid ${palette.lineStrong}`,
   background: palette.panelStrong,
   color: palette.ink,
   padding: '0.85rem 0.95rem',
   fontSize: '0.95rem',
-  outline: 'none',
   transition,
 };
 
 export const selectStyle: CSSProperties = {
   ...inputStyle,
-  appearance: 'none',
+  paddingRight: '1.5rem',
 };
 
 export const textareaStyle: CSSProperties = {
@@ -242,8 +241,10 @@ export const subtleRuleStyle: CSSProperties = {
 
 export const codeStyle: CSSProperties = {
   display: 'inline-block',
-  padding: '0.18rem 0.48rem',
-  borderRadius: '9999px',
+  maxWidth: '100%',
+  overflowWrap: 'anywhere',
+  padding: '0.18rem 0.4rem',
+  borderRadius: '5px',
   border: `1px solid ${palette.line}`,
   background: palette.panelAlt,
   color: palette.ink,
@@ -254,7 +255,7 @@ export const codeStyle: CSSProperties = {
 export const linkStyle: CSSProperties = {
   color: palette.accentStrong,
   textDecoration: 'none',
-  fontWeight: 700,
+  fontWeight: 600,
 };
 
 export const selectionControlStyle: CSSProperties = {
@@ -276,12 +277,12 @@ export function buttonStyle(variant: 'primary' | 'secondary' = 'primary', disabl
       : isPrimary
         ? palette.buttonPrimaryText
         : palette.buttonSecondaryText,
-    padding: '0.78rem 1.08rem',
-    fontFamily: 'var(--font-label)',
-    fontSize: '0.84rem',
-    fontWeight: 700,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase',
+    padding: '0.7rem 1.1rem',
+    minHeight: '44px',
+    fontFamily: 'var(--font-body)',
+    fontSize: '0.94rem',
+    lineHeight: 1.3,
+    fontWeight: 550,
     cursor: disabled ? 'not-allowed' : 'pointer',
     boxShadow: isPrimary && !disabled ? palette.shadowSoft : 'none',
     transition,
@@ -301,16 +302,15 @@ export function tonePillStyle(tone: 'neutral' | 'info' | 'positive' | 'warning' 
     display: 'inline-flex',
     alignItems: 'center',
     gap: '0.35rem',
-    padding: '0.42rem 0.75rem',
+    padding: '0.3rem 0.65rem',
     borderRadius: '9999px',
     border: `1px solid ${tones[tone].border}`,
     color: tones[tone].color,
     background: tones[tone].background,
     fontFamily: 'var(--font-label)',
     fontSize: '0.74rem',
-    fontWeight: 700,
-    letterSpacing: '0.08em',
-    textTransform: 'uppercase',
+    fontWeight: 600,
+    letterSpacing: '0.01em',
     whiteSpace: 'nowrap',
   };
 }
@@ -325,7 +325,7 @@ export function noticeStyle(tone: 'warning' | 'success' | 'danger' | 'info'): CS
 
   return {
     padding: '0.9rem 1rem',
-    borderRadius: '18px',
+    borderRadius: '9px',
     background: tones[tone].background,
     border: `1px solid ${tones[tone].border}`,
     color: tones[tone].color,

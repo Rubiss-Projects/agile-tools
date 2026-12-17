@@ -54,7 +54,7 @@ export default async function AdminJiraPage() {
     }
     if (hostedCloudOnly) {
       return (
-        <main style={pageShellStyle}>
+        <main id="main" style={pageShellStyle}>
           <Breadcrumbs items={[{ label: 'Jira Setup' }]} />
           <section style={sectionCardStyle}>
             <p style={eyebrowStyle}>Hosted Setup</p>
@@ -80,7 +80,7 @@ export default async function AdminJiraPage() {
 
   if (ctx.role !== 'admin') {
       return (
-        <main style={pageShellStyle}>
+        <main id="main" style={pageShellStyle}>
           <Breadcrumbs items={[{ label: 'Jira Setup' }]} />
           <section style={sectionCardStyle}>
           <p style={{ ...eyebrowStyle, color: palette.danger }}>Access Control</p>
@@ -160,7 +160,7 @@ export default async function AdminJiraPage() {
   };
 
   return (
-    <main style={pageShellStyle}>
+    <main id="main" style={pageShellStyle}>
       <Breadcrumbs items={[{ label: 'Jira Setup' }]} />
       <section style={heroCardStyle}>
         <p style={eyebrowStyle}>Workspace Admin</p>

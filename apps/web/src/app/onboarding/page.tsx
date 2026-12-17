@@ -33,7 +33,7 @@ export default async function OnboardingPage() {
 
   if (!identity.orgId) {
     return (
-      <main style={{ ...pageShellStyle, maxWidth: '960px' }}>
+      <main id="main" style={{ ...pageShellStyle, maxWidth: '960px' }}>
         <section style={heroCardStyle}>
           <p style={eyebrowStyle}>Hosted Setup</p>
           <h1 style={heroTitleStyle}>Choose an organization</h1>
@@ -57,7 +57,7 @@ export default async function OnboardingPage() {
   }
 
   return (
-    <main style={{ ...pageShellStyle, maxWidth: '840px' }}>
+    <main id="main" style={{ ...pageShellStyle, maxWidth: '840px' }}>
       <section style={heroCardStyle}>
         <p style={eyebrowStyle}>Hosted Setup</p>
         <h1 style={heroTitleStyle}>Create workspace</h1>

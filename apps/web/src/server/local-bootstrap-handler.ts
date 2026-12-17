@@ -22,6 +22,8 @@ export async function handleLocalBootstrapRequest(
   modeOverride?: LocalBootstrapMode,
 ): Promise<Response> {
   assertTrustedMutationRequest(request);
+  // Next can normalize 127.0.0.1 to localhost. Keep the form redirect on the validated browser origin.
+  const redirectBase = request.headers.get('origin') || request.url;
 
   const formData = await request.formData().catch(() => null);
   const requestedMode = formData ? formData.get('mode') : null;
@@ -42,7 +44,7 @@ export async function handleLocalBootstrapRequest(
 
     await seedLocalDemoWorkspace();
 
-    const response = NextResponse.redirect(new URL(nextPath ?? getLocalDemoDefaultPath(), request.url));
+    const response = NextResponse.redirect(new URL(nextPath ?? getLocalDemoDefaultPath(), redirectBase));
     setWorkspaceSessionCookie(response, request, createLocalDemoSession());
     return response;
   }
@@ -53,7 +55,7 @@ export async function handleLocalBootstrapRequest(
 
   await seedLocalAdminWorkspace();
 
-  const response = NextResponse.redirect(new URL(nextPath ?? getLocalAdminDefaultPath(), request.url));
+  const response = NextResponse.redirect(new URL(nextPath ?? getLocalAdminDefaultPath(), redirectBase));
   setWorkspaceSessionCookie(response, request, createLocalAdminSession());
   return response;
 }

@@ -20,7 +20,7 @@ describe('BrandMark', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Agile Tools' })).toBeVisible();
-    expect(screen.getByText('A')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('heading').querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('renders the configured brand name and logo', () => {

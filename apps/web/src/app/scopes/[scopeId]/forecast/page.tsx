@@ -183,7 +183,7 @@ function ScopeForecast({ scopeId }: { scopeId: string }) {
   }
 
   return (
-    <main style={pageShellStyle}>
+    <main id="main" style={pageShellStyle}>
       <Breadcrumbs
         items={[
           { label: 'Scope', href: `/scopes/${scopeId}` },

@@ -33,7 +33,7 @@ export function AuthRequiredPanel({
   const demoBootstrapEnabled = showDemoBootstrap && isLocalDemoEnabled();
 
   return (
-    <main style={{ ...pageShellStyle, maxWidth: '760px' }}>
+    <main id="main" style={{ ...pageShellStyle, maxWidth: '760px' }}>
       <div style={sectionCardStyle}>
         <p style={{ ...eyebrowStyle, marginBottom: '0.5rem' }}>
           {branding.name}

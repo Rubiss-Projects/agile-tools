@@ -1,12 +1,10 @@
-import { SignInButton, SignUpButton } from '@clerk/nextjs';
 import Link from 'next/link';
 import { getPrismaClient, listFlowScopes, listJiraConnections } from '@agile-tools/db';
 import { getAuthProvider, isHostedModeFromEnv } from '@agile-tools/shared';
 import { getWorkspaceContext } from '@/server/auth';
 import { getLocalDemoDefaultPath, isLocalDemoEnabled } from '@/server/dev-demo';
-import { getLocalAdminDefaultPath, isLocalAdminBootstrapAvailable } from '@/server/local-bootstrap';
 import { LocalBootstrapForm } from '@/components/app/demo-bootstrap-form';
-import { BrandMark } from '@/components/app/brand-mark';
+import { EntryPage } from '@/components/app/entry-page';
 import { ScopeDirectory, type HomeScopeSummary } from '@/components/app/scope-directory';
 import { buildJiraBoardUrl } from '@/lib/jira-links';
 import { getAppBranding } from '@/server/branding';
@@ -17,12 +15,8 @@ import {
   heroCardStyle,
   heroCopyStyle,
   heroTitleStyle,
-  itemCardStyle,
   pageShellStyle,
-  palette,
   sectionCardStyle,
-  sectionCopyStyle,
-  sectionTitleStyle,
   statCardStyle,
   statGridStyle,
   statLabelStyle,
@@ -37,130 +31,9 @@ export default async function HomePage() {
   const hosted = isHostedModeFromEnv();
   const ctx = await getWorkspaceContext();
   const demoEnabled = isLocalDemoEnabled();
-  const adminBootstrapEnabled = isLocalAdminBootstrapAvailable();
 
   if (!ctx) {
-    if (hosted) {
-      return (
-        <main style={{ ...pageShellStyle, maxWidth: '1040px' }}>
-          <section style={heroCardStyle}>
-            <p style={eyebrowStyle}>Hosted Beta</p>
-            <BrandMark branding={branding} heading style={{ margin: '0.9rem 0 0' }} />
-            <p style={heroCopyStyle}>
-              Sign in with Clerk, choose an organization, and create a hosted workspace before connecting Jira Cloud.
-            </p>
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '1.5rem' }}>
-              <SignInButton>
-                <button type="button" style={buttonStyle('primary')}>Sign In</button>
-              </SignInButton>
-              <SignUpButton>
-                <button type="button" style={buttonStyle('secondary')}>Sign Up</button>
-              </SignUpButton>
-              <a href="/onboarding" style={{ ...buttonStyle('secondary'), textDecoration: 'none' }}>
-                Onboarding
-              </a>
-            </div>
-          </section>
-        </main>
-      );
-    }
-
-    if (authProvider === 'oidc') {
-      return (
-        <main style={{ ...pageShellStyle, maxWidth: '1040px' }}>
-          <section style={heroCardStyle}>
-            <p style={eyebrowStyle}>Single Sign-On</p>
-            <BrandMark branding={branding} heading style={{ margin: '0.9rem 0 0' }} />
-            <p style={heroCopyStyle}>
-              Sign in with your organization identity provider to open the workspace.
-            </p>
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '1.5rem' }}>
-              <a
-                href="/api/oidc/login"
-                style={{
-                  ...buttonStyle('primary'),
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  textDecoration: 'none',
-                }}
-              >
-                Sign in with SSO
-              </a>
-            </div>
-          </section>
-        </main>
-      );
-    }
-
-    return (
-      <main style={{ ...pageShellStyle, maxWidth: '1040px' }}>
-        <section style={heroCardStyle}>
-          <p style={eyebrowStyle}>
-            Local Entry
-          </p>
-          <h1 style={heroTitleStyle}>Kanban flow analytics and forecasting</h1>
-          <p style={heroCopyStyle}>
-            The working app routes in this feature are the Jira setup page, the scope analytics page, and the forecast page underneath a scope. This landing page exists to make local development and local image hosting usable when no workspace session is present yet.
-          </p>
-
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '1.5rem' }}>
-            {demoEnabled && (
-              <LocalBootstrapForm
-                label="Open seeded demo scope →"
-                nextPath={getLocalDemoDefaultPath()}
-                mode="demo"
-              />
-            )}
-            {adminBootstrapEnabled && (
-              <LocalBootstrapForm
-                label="Create local admin session and open Jira setup"
-                nextPath={getLocalAdminDefaultPath()}
-                mode="admin"
-                variant={demoEnabled ? 'secondary' : 'primary'}
-              />
-            )}
-          </div>
-        </section>
-
-        <section style={statGridStyle}>
-          {[
-            {
-              title: 'Jira Setup',
-              href: '/admin/jira',
-              description: 'Connections, validation, and flow scope creation.',
-            },
-            ...(demoEnabled
-              ? [
-                  {
-                    title: 'Scope Analytics',
-                    href: getLocalDemoDefaultPath(),
-                    description: 'Connection health, sync status, aging scatter plot, and hold rules.',
-                  },
-                  {
-                    title: 'Forecast',
-                    href: `${getLocalDemoDefaultPath()}/forecast`,
-                    description: 'Historical throughput plus Monte Carlo forecasts.',
-                  },
-                ]
-              : []),
-          ].map((entry) => (
-            <Link
-              key={entry.title}
-              href={entry.href}
-              style={{
-                ...itemCardStyle,
-                display: 'block',
-                textDecoration: 'none',
-                color: palette.text,
-              }}
-            >
-              <h2 style={{ ...sectionTitleStyle, fontSize: '1.3rem' }}>{entry.title}</h2>
-              <p style={{ ...sectionCopyStyle, marginTop: '0.5rem' }}>{entry.description}</p>
-            </Link>
-          ))}
-        </section>
-      </main>
-    );
+    return <EntryPage hosted={hosted} sso={authProvider === 'oidc'} demoEnabled={demoEnabled} />;
   }
 
   const db = getPrismaClient();
@@ -191,7 +64,7 @@ export default async function HomePage() {
   });
 
   return (
-    <main style={{ ...pageShellStyle, maxWidth: '1040px' }}>
+    <main id="main" style={{ ...pageShellStyle, maxWidth: '1040px' }}>
       <section style={heroCardStyle}>
         <p style={eyebrowStyle}>
           Workspace Home
@@ -200,7 +73,7 @@ export default async function HomePage() {
           {workspace?.name ?? branding.name}
         </h1>
         <p style={heroCopyStyle}>
-          Signed in as {ctx.role} for workspace <span style={codeStyle}>{ctx.workspaceId}</span>.
+          Signed in as {ctx.role} · <span style={codeStyle}>{ctx.workspaceId}</span>
         </p>
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '1.25rem' }}>
           {ctx.role === 'admin' && (

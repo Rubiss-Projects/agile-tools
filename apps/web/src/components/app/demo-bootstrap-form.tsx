@@ -7,6 +7,7 @@ interface LocalBootstrapFormProps {
   nextPath: string;
   mode?: LocalBootstrapMode;
   variant?: 'primary' | 'secondary';
+  className?: string;
 }
 
 export function LocalBootstrapForm({
@@ -14,12 +15,13 @@ export function LocalBootstrapForm({
   nextPath,
   mode = 'demo',
   variant = 'primary',
+  className,
 }: LocalBootstrapFormProps) {
   return (
     <form action="/api/local/bootstrap" method="post" style={{ margin: 0 }}>
       <input type="hidden" name="next" value={nextPath} />
       <input type="hidden" name="mode" value={mode} />
-      <button type="submit" style={buttonStyle(variant)}>
+      <button type="submit" className={className} style={className ? undefined : buttonStyle(variant)}>
         {label}
       </button>
     </form>

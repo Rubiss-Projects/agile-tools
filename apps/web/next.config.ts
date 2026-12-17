@@ -52,6 +52,8 @@ const config: NextConfig = {
   // Enable strict mode for catching potential React issues early.
   reactStrictMode: true,
   poweredByHeader: false,
+  // Keep the local workspace links reachable on narrow screens.
+  devIndicators: false,
 
   // Playwright may hit the dev server via 127.0.0.1 instead of localhost.
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
