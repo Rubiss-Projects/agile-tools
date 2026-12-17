@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import type { ColumnAgingModel, FlowAnalyticsResponse } from '@agile-tools/shared/contracts/api';
-import { shapeFlowAnalytics, type FlowAnalyticsViewModel } from '@/server/views/flow-analytics';
+import { filterFlowAnalytics, shapeFlowAnalytics, type FlowAnalyticsViewModel } from '@/server/views/flow-analytics';
 import { FlowFiltersPanel } from './flow-filters';
 import type { FlowFilters, FilterOptions } from './flow-filters';
 import { AgingScatterPlot } from './aging-scatter-plot';
@@ -29,6 +29,7 @@ const DEFAULT_FILTERS: FlowFilters = {
 };
 
 const FILTER_STORAGE_PREFIX = 'agile-tools:flow-filters:v1:';
+const SNAPSHOT_REFRESH_MS = 60_000;
 const VIEW_STORAGE_PREFIX = 'agile-tools:flow-chart-view:v1:';
 const HIDE_EMPTY_COLUMNS_STORAGE_PREFIX = 'agile-tools:flow-hide-empty-columns:v1:';
 type FlowChartView = 'global' | 'column' | 'hold';
@@ -184,7 +185,7 @@ export function FlowAnalyticsSection({ scopeId, filterOptions, footer }: FlowAna
     ...DEFAULT_FILTERS,
     historicalWindowDays: filterOptions.historicalWindows?.[2] ?? 90,
   });
-  const [response, setResponse] = useState<FlowAnalyticsResponse | null>(null);
+  const [snapshot, setSnapshot] = useState<FlowAnalyticsResponse | null>(null);
   const [chartView, setChartView] = useState<FlowChartView>('global');
   const [hideEmptyColumns, setHideEmptyColumns] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -201,26 +202,23 @@ export function FlowAnalyticsSection({ scopeId, filterOptions, footer }: FlowAna
   // after a newer one has been issued (e.g. rapid filter changes), the stale
   // response is dropped instead of clobbering the UI.
   const requestSeqRef = useRef(0);
+  const loadedAt = useRef(0);
 
   const fetchFlow = useCallback(
-    async (f: FlowFilters) => {
+    async (historicalWindowDays: number) => {
       const mySeq = ++requestSeqRef.current;
       setLoading(true);
       setError(null);
       try {
-        const params = new URLSearchParams();
-        params.set('historicalWindowDays', String(f.historicalWindowDays));
-        f.issueTypeIds.forEach((id) => params.append('issueTypeIds', id));
-        f.statusIds.forEach((id) => params.append('statusIds', id));
-        if (f.agingOnly) params.set('agingOnly', 'true');
-        if (f.onHoldOnly) params.set('onHoldOnly', 'true');
-
-        const res = await fetchWithSessionRecovery(`/api/v1/scopes/${scopeId}/flow?${params.toString()}`);
+        const res = await fetchWithSessionRecovery(
+          `/api/v1/scopes/${scopeId}/flow?historicalWindowDays=${historicalWindowDays}`,
+        );
         if (mySeq !== requestSeqRef.current) return;
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as FlowAnalyticsResponse;
         if (mySeq !== requestSeqRef.current) return;
-        setResponse(data);
+        loadedAt.current = Date.now();
+        setSnapshot(data);
       } catch (err) {
         if (mySeq !== requestSeqRef.current) return;
         setError(err instanceof Error ? err.message : 'Failed to load flow analytics.');
@@ -234,20 +232,12 @@ export function FlowAnalyticsSection({ scopeId, filterOptions, footer }: FlowAna
   useEffect(() => {
     setChartView(loadStoredView(scopeId));
     setHideEmptyColumns(loadStoredHideEmptyColumns(scopeId));
-    const stored = loadStoredFilters(scopeId, filterOptions);
-    if (stored) {
-      setFilters(stored);
-      void fetchFlow(stored);
-    } else {
-      // No usable stored filters: derive defaults from the *current* scope's
-      // options. Avoid reusing the previous scope's filter state on client nav.
-      const defaults: FlowFilters = {
-        ...DEFAULT_FILTERS,
-        historicalWindowDays: filterOptions.historicalWindows?.[2] ?? 90,
-      };
-      setFilters(defaults);
-      void fetchFlow(defaults);
-    }
+    const initial = loadStoredFilters(scopeId, filterOptions) ?? {
+      ...DEFAULT_FILTERS,
+      historicalWindowDays: filterOptions.historicalWindows?.[2] ?? 90,
+    };
+    setFilters(initial);
+    void fetchFlow(initial.historicalWindowDays);
     // filterOptions/fetchFlow intentionally omitted: this effect models "scope
     // changed" and should not re-fire if a parent re-renders with a new options
     // object reference. fetchFlow already closes over scopeId.
@@ -266,17 +256,25 @@ export function FlowAnalyticsSection({ scopeId, filterOptions, footer }: FlowAna
   function handleFilterChange(next: FlowFilters) {
     setFilters(next);
     saveStoredFilters(scopeId, next);
-    void fetchFlow(next);
+    // Pick up scheduled syncs when filtering a tab that has been open for a while.
+    if (error || next.historicalWindowDays !== filters.historicalWindowDays ||
+        Date.now() - loadedAt.current >= SNAPSHOT_REFRESH_MS) {
+      void fetchFlow(next.historicalWindowDays);
+    }
   }
 
-  function handleItemSelect(workItemId: string, issueKey: string) {
+  const handleItemSelect = useCallback((workItemId: string, issueKey: string) => {
     setSelectedItemId(workItemId);
     setSelectedIssueKey(issueKey);
-  }
+  }, []);
 
-  const viewModel = response ? shapeFlowAnalytics(response) : null;
-  const visibleColumnNames = viewModel ? getVisibleColumnNames(viewModel, hideEmptyColumns) : [];
-  const activeColumnNames = viewModel ? getActiveColumnNames(viewModel) : [];
+  const response = useMemo(
+    () => snapshot?.scopeId === scopeId ? filterFlowAnalytics(snapshot, filters) : null,
+    [snapshot, scopeId, filters],
+  );
+  const viewModel = useMemo(() => response && shapeFlowAnalytics(response), [response]);
+  const activeColumnNames = useMemo(() => viewModel ? getActiveColumnNames(viewModel) : [], [viewModel]);
+  const visibleColumnNames = hideEmptyColumns ? activeColumnNames : viewModel?.columnNames ?? [];
   const holdReviewCount = response?.holdItems?.length ?? 0;
 
   return (
@@ -611,27 +609,5 @@ function ColumnThresholdSummary({
 
 function getActiveColumnNames(viewModel: FlowAnalyticsViewModel): string[] {
   const activeColumns = new Set(viewModel.columnSeries.flatMap((serie) => serie.data.map((point) => point.currentColumn)));
-  const orderedColumns = viewModel.columnNames.filter((column) => activeColumns.has(column));
-  const orderedSet = new Set(orderedColumns);
-  for (const column of activeColumns) {
-    if (!orderedSet.has(column)) {
-      orderedColumns.push(column);
-      orderedSet.add(column);
-    }
-  }
-  return orderedColumns;
-}
-
-function getVisibleColumnNames(viewModel: FlowAnalyticsViewModel, hideEmptyColumns: boolean): string[] {
-  if (hideEmptyColumns) return getActiveColumnNames(viewModel);
-
-  const orderedColumns = [...viewModel.columnNames];
-  const orderedSet = new Set(orderedColumns);
-  for (const column of getActiveColumnNames(viewModel)) {
-    if (!orderedSet.has(column)) {
-      orderedColumns.push(column);
-      orderedSet.add(column);
-    }
-  }
-  return orderedColumns;
+  return viewModel.columnNames.filter((column) => activeColumns.has(column));
 }

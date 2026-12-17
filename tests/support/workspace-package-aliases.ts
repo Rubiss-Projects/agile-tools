@@ -16,6 +16,10 @@ export function createWorkspacePackageAliases(repoRoot: string): WorkspacePackag
       replacement: toImportPath(path.resolve(repoRoot, 'packages/shared/src/index.ts')),
     },
     {
+      find: /^@agile-tools\/shared\/sample-window$/,
+      replacement: toImportPath(path.resolve(repoRoot, 'packages/shared/src/sample-window.ts')),
+    },
+    {
       find: /^@agile-tools\/shared\/contracts\/(.+)$/,
       replacement: toImportPath(path.resolve(repoRoot, 'packages/shared/src/contracts/$1.ts')),
     },

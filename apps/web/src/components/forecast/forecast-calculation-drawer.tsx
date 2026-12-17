@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import type { ThroughputDay, ThroughputResponse } from '@agile-tools/shared/contracts/api';
 import type { ForecastRequest, ForecastResponse } from '@agile-tools/shared/contracts/forecast';
-import { appendSampleWindowSearchParams, formatSampleWindowLabel } from '@agile-tools/shared';
+import { appendSampleWindowSearchParams, formatSampleWindowLabel } from '@agile-tools/shared/sample-window';
 import {
   codeStyle,
   eyebrowStyle,

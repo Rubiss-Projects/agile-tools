@@ -84,7 +84,7 @@ describe('queryHoldStatusOptions', () => {
         }),
       },
       workItem: {
-        findMany: vi.fn().mockResolvedValue([]),
+        groupBy: vi.fn().mockResolvedValue([]),
       },
     };
 
@@ -116,7 +116,7 @@ describe('queryHoldStatusOptions', () => {
         }),
       },
       workItem: {
-        findMany: vi.fn().mockResolvedValue([
+        groupBy: vi.fn().mockResolvedValue([
           { currentStatusId: '5', currentStatusName: 'Selected' },
           { currentStatusId: '10', currentStatusName: 'In Progress' },
           { currentStatusId: '20', currentStatusName: 'Blocked' },
@@ -131,9 +131,9 @@ describe('queryHoldStatusOptions', () => {
       doneStatusIds: ['30'],
     });
 
-    expect(db.workItem.findMany).toHaveBeenCalledWith({
+    expect(db.workItem.groupBy).toHaveBeenCalledWith({
       where: { scopeId: 'scope-1', lastSyncRunId: 'sync-1' },
-      select: { currentStatusId: true, currentStatusName: true },
+      by: ['currentStatusId', 'currentStatusName'],
     });
     expect(options).toEqual([
       { id: '5', name: 'Selected', placement: 'before_start', onBoard: true },

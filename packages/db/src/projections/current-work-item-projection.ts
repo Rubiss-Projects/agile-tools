@@ -202,20 +202,14 @@ export async function queryScopeFilterOptions(
   scopeId: string,
   options?: { dataVersion?: string },
 ): Promise<ScopeFilterOptions> {
-  const items = await db.workItem.findMany({
+  const items = await db.workItem.groupBy({
+    by: ['issueTypeId', 'issueTypeName', 'currentStatusId', 'currentStatusName', 'currentColumn'],
     where: {
       scopeId,
       completedAt: null,
       startedAt: { not: null },
       excludedReason: null,
       ...(options?.dataVersion ? { lastSyncRunId: options.dataVersion } : {}),
-    },
-    select: {
-      issueTypeId: true,
-      issueTypeName: true,
-      currentStatusId: true,
-      currentStatusName: true,
-      currentColumn: true,
     },
   });
 
@@ -553,14 +547,11 @@ async function queryCurrentWorkItemStatusNames(
   scopeId: string,
   dataVersion: string | undefined,
 ): Promise<Map<string, string>> {
-  const rows = await db.workItem.findMany({
+  const rows = await db.workItem.groupBy({
+    by: ['currentStatusId', 'currentStatusName'],
     where: {
       scopeId,
       ...(dataVersion ? { lastSyncRunId: dataVersion } : {}),
-    },
-    select: {
-      currentStatusId: true,
-      currentStatusName: true,
     },
   });
 

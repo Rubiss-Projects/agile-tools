@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 
@@ -313,12 +314,12 @@ export function ScopeDirectory({ workspaceId, scopes }: ScopeDirectoryProps) {
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <a href={`/scopes/${scope.id}`} style={linkStyle}>
+                  <Link href={`/scopes/${scope.id}`} prefetch={false} style={linkStyle}>
                     Scope →
-                  </a>
-                  <a href={`/scopes/${scope.id}/forecast`} style={linkStyle}>
+                  </Link>
+                  <Link href={`/scopes/${scope.id}/forecast`} prefetch={false} style={linkStyle}>
                     Forecast →
-                  </a>
+                  </Link>
                   {scope.jiraDashboardUrl && (
                     <a
                       href={scope.jiraDashboardUrl}

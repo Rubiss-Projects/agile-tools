@@ -119,7 +119,8 @@ export function runWhenForecast(input: WhenForecastInput): MonteCarloForecastRes
     return { results: confidenceLevels.map((cl) => ({ confidenceLevel: cl })), warnings };
   }
 
-  const completionDays: number[] = [];
+  const sampleDay = createDaySampler(historicalDailyThroughput);
+  const completionDays = new Float64Array(iterations);
 
   // Safety cap: prevent infinite loops when daily throughput is very low
   const maxDays = Math.max(remainingStoryCount * 365, 3650);
@@ -128,13 +129,13 @@ export function runWhenForecast(input: WhenForecastInput): MonteCarloForecastRes
     let accumulated = 0;
     let days = 0;
     while (accumulated < remainingStoryCount && days < maxDays) {
-      accumulated += sampleDay(historicalDailyThroughput);
+      accumulated += sampleDay();
       days++;
     }
-    completionDays.push(days);
+    completionDays[i] = days;
   }
 
-  completionDays.sort((a, b) => a - b);
+  completionDays.sort();
 
   const results: ForecastResult[] = confidenceLevels.map((cl) => {
     const daysNeeded = nearestRankPercentile(completionDays, cl);
@@ -188,17 +189,18 @@ export function runHowManyForecast(input: HowManyForecastInput): MonteCarloForec
     return { results: confidenceLevels.map((cl) => ({ confidenceLevel: cl })), warnings };
   }
 
-  const storyCounts: number[] = [];
+  const sampleDay = createDaySampler(historicalDailyThroughput);
+  const storyCounts = new Float64Array(iterations);
 
   for (let i = 0; i < iterations; i++) {
     let total = 0;
     for (let d = 0; d < targetDays; d++) {
-      total += sampleDay(historicalDailyThroughput);
+      total += sampleDay();
     }
-    storyCounts.push(total);
+    storyCounts[i] = total;
   }
 
-  storyCounts.sort((a, b) => a - b);
+  storyCounts.sort();
 
   // At confidence p: at least X stories → X = (100-p)-th percentile of storyCounts
   const results: ForecastResult[] = confidenceLevels.map((cl) => ({
@@ -214,10 +216,9 @@ export function runHowManyForecast(input: HowManyForecastInput): MonteCarloForec
 /**
  * Run an epic stack-rank simulation.
  *
- * Targets are evaluated in their provided order. For each epic, prior epic story
- * counts are treated as work that must
- * finish first, so the completion chance is the probability that simulated
- * throughput reaches the cumulative story count by that epic's due date.
+ * Targets are evaluated in their provided order. Each trial samples one stream
+ * of daily throughput, recording when it reaches each cumulative story count.
+ * A single day can finish multiple epics.
  */
 export function runEpicForecast(input: EpicForecastInput): EpicForecastSimulationResult {
   const {
@@ -255,21 +256,22 @@ export function runEpicForecast(input: EpicForecastInput): EpicForecastSimulatio
     return { results, warnings };
   }
 
-  const successes = new Array(results.length).fill(0) as number[];
-  const completionDaysByTarget = results.map(() => [] as number[]);
+  const sampleDay = createDaySampler(historicalDailyThroughput);
+  const successes = targets.map(() => 0);
+  const completionDaysByTarget = targets.map(() => new Float64Array(iterations));
 
   for (let i = 0; i < iterations; i++) {
+    let completed = 0;
+    let days = 0;
     for (let targetIndex = 0; targetIndex < targets.length; targetIndex++) {
       const target = targets[targetIndex]!;
       const targetForecastStoryCount = cumulativeForecastStoryCounts[targetIndex]!;
-      let completed = 0;
-      let days = 0;
       const maxDays = Math.max(Math.ceil(targetForecastStoryCount) * 365, 3650);
       while (completed < targetForecastStoryCount && days < maxDays) {
-        completed += sampleDay(historicalDailyThroughput);
+        completed += sampleDay();
         days += 1;
       }
-      completionDaysByTarget[targetIndex]!.push(days);
+      completionDaysByTarget[targetIndex]![i] = days;
       if (completed >= targetForecastStoryCount && days <= target.targetDays) {
         successes[targetIndex] = successes[targetIndex]! + 1;
       }
@@ -279,7 +281,7 @@ export function runEpicForecast(input: EpicForecastInput): EpicForecastSimulatio
   return {
     results: results.map((result, index) => {
       const completionDays = completionDaysByTarget[index]!;
-      completionDays.sort((a, b) => a - b);
+      completionDays.sort();
       return {
         ...result,
         completionChance: Math.round((successes[index]! / iterations) * 1000) / 10,
@@ -299,8 +301,25 @@ export function runEpicForecast(input: EpicForecastInput): EpicForecastSimulatio
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
-function sampleDay(days: number[]): number {
-  return days[Math.floor(Math.random() * days.length)]!;
+// Next.js instruments each call to Math.random(). Draw in batches so the
+// server only pays that overhead once per buffer instead of once per day.
+function createDaySampler(days: number[]) {
+  const draws = new Uint32Array(4096);
+  let index = draws.length;
+  // Give each historical day the same number of values and reject the remainder.
+  const valuesPerDay = Math.floor(2 ** 32 / days.length);
+  const limit = valuesPerDay * days.length;
+  return () => {
+    let draw: number;
+    do {
+      if (index === draws.length) {
+        crypto.getRandomValues(draws);
+        index = 0;
+      }
+      draw = draws[index++]!;
+    } while (draw >= limit);
+    return days[Math.floor(draw / valuesPerDay)]!;
+  };
 }
 
 function resolveEffectiveRemainingStoryCount(target: EpicForecastTargetInput): number {
@@ -311,7 +330,7 @@ function resolveEffectiveRemainingStoryCount(target: EpicForecastTargetInput): n
  * Nearest-rank percentile (0-indexed, clamped).
  * Input array must be sorted ascending.
  */
-function nearestRankPercentile(sorted: number[], p: number): number {
+function nearestRankPercentile(sorted: ArrayLike<number>, p: number): number {
   if (sorted.length === 0) return 0;
   const index = Math.floor((p / 100) * sorted.length);
   return sorted[Math.min(index, sorted.length - 1)]!;

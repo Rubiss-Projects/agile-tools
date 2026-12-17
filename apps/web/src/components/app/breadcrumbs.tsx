@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 
 export interface BreadcrumbItem {
@@ -96,19 +97,19 @@ export function Breadcrumbs({
 }) {
   return (
     <nav aria-label="Breadcrumb" style={navStyle}>
-      <a href="/" style={linkBaseStyle} aria-label="Home">
+      <Link href="/" style={linkBaseStyle} aria-label="Home">
         <HomeIcon />
         <span>Home</span>
-      </a>
+      </Link>
       {items.map((item, index): ReactNode => {
         const isLast = index === items.length - 1;
         return (
           <span key={`${item.label}-${index}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
             <ChevronIcon />
             {item.href && !isLast ? (
-              <a href={item.href} style={linkBaseStyle} title={item.label}>
+              <Link href={item.href} style={linkBaseStyle} title={item.label}>
                 <span style={labelTextStyle}>{item.label}</span>
-              </a>
+              </Link>
             ) : (
               <span
                 aria-current={isLast ? 'page' : undefined}
@@ -125,14 +126,14 @@ export function Breadcrumbs({
         <>
           <span aria-hidden="true" style={dividerStyle} />
           {actions.map((action) => (
-            <a
+            <Link
               key={action.href}
               href={action.href}
               style={actionStyle(action.variant ?? 'default')}
             >
               {action.icon}
               <span>{action.label}</span>
-            </a>
+            </Link>
           ))}
         </>
       )}

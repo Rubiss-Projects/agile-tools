@@ -1,19 +1,13 @@
 'use client';
 
-import { ResponsiveScatterPlot } from '@nivo/scatterplot';
-import type {
-  ScatterPlotLayerProps,
-  ScatterPlotNodeData,
-} from '@nivo/scatterplot';
+import { memo, useState } from 'react';
 import type { ScatterDatum, FlowAnalyticsViewModel } from '@/server/views/flow-analytics';
-import type { AgingModel } from '@agile-tools/shared/contracts/api';
 import { palette } from '@/components/app/chrome';
 
 const scatterColors = {
   positive: palette.chartPositive,
   warning: palette.chartWarning,
   danger: palette.chartDanger,
-  neutral: palette.chartNeutral,
   hold: palette.chartHold,
   ink: palette.ink,
   text: palette.text,
@@ -44,56 +38,6 @@ const scatterZoneSurfaces: Record<ScatterDatum['agingZone'], { accent: string; g
     glow: 'linear-gradient(135deg, color-mix(in srgb, var(--chart-danger) 24%, transparent), transparent 68%)',
   },
 };
-
-function isScatterZone(value: string): value is ScatterDatum['agingZone'] {
-  return value === 'normal' || value === 'watch' || value === 'aging';
-}
-
-/** Render dashed vertical reference lines at the p50, p70, and p85 thresholds. */
-function createThresholdLayer(
-  agingModel: AgingModel,
-  colors: { positive: string; warning: string; danger: string },
-) {
-  return function ThresholdLines({
-    xScale,
-    innerHeight,
-  }: ScatterPlotLayerProps<ScatterDatum>) {
-    const thresholds = [
-      { value: agingModel.p50, label: 'p50', color: colors.positive },
-      { value: agingModel.p70, label: 'p70', color: colors.warning },
-      { value: agingModel.p85, label: 'p85', color: colors.danger },
-    ].filter((t) => t.value > 0);
-
-    if (thresholds.length === 0) return null;
-
-    const scale = xScale as (v: number) => number;
-
-    return (
-      <>
-        {thresholds.map((t) => {
-          const x = scale(t.value);
-          return (
-            <g key={t.label}>
-              <line
-                x1={x}
-                x2={x}
-                y1={0}
-                y2={innerHeight}
-                stroke={t.color}
-                strokeWidth={1.5}
-                strokeDasharray="4 3"
-                opacity={0.75}
-              />
-              <text x={x + 3} y={14} fontSize={10} fill={t.color} opacity={0.9}>
-                {t.label}
-              </text>
-            </g>
-          );
-        })}
-      </>
-    );
-  };
-}
 
 interface AgingScatterPlotProps {
   viewModel: FlowAnalyticsViewModel;
@@ -236,18 +180,17 @@ export function AgingScatterTooltipCard({
   );
 }
 
-export function AgingScatterPlot({
-  viewModel,
-  onItemSelect,
-  height = 360,
-}: AgingScatterPlotProps) {
-  const { series, agingModel } = viewModel;
-  const isEmpty = series.every((s) => s.data.length === 0);
+interface HoveredPoint {
+  datum: ScatterDatum;
+  x: string;
+  y: number;
+}
 
-  // Recreated on every render; fine because agingModel only changes on new data loads.
-  const thresholdLayer = createThresholdLayer(agingModel, scatterColors);
+export const AgingScatterPlot = memo(function AgingScatterPlot(props: AgingScatterPlotProps) {
+  const { viewModel: { series }, height = 360 } = props;
+  const [hovered, setHovered] = useState<HoveredPoint | null>(null);
 
-  if (isEmpty) {
+  if (series.every((s) => s.data.length === 0)) {
     return (
       <div
         style={{
@@ -267,82 +210,140 @@ export function AgingScatterPlot({
   }
 
   return (
-    <div style={{ height }} aria-label="Aging scatter plot">
-      <ResponsiveScatterPlot<ScatterDatum>
-        data={series}
-        margin={{ top: 20, right: 20, bottom: 52, left: 50 }}
-        xScale={{ type: 'linear', min: 0, max: 'auto' }}
-        yScale={{ type: 'linear', min: -1, max: 'auto' }}
-        axisBottom={{
-          legend: 'Working days since started',
-          legendOffset: 42,
-          legendPosition: 'middle',
-        }}
-        axisLeft={null}
-        enableGridY={false}
-        theme={{
-          text: {
-            fill: scatterColors.soft,
-            fontSize: 12,
-          },
-          axis: {
-            domain: {
-              line: {
-                stroke: scatterColors.line,
-              },
-            },
-            ticks: {
-              line: {
-                stroke: scatterColors.line,
-              },
-              text: {
-                fill: scatterColors.soft,
-              },
-            },
-            legend: {
-              text: {
-                fill: scatterColors.soft,
-              },
-            },
-          },
-          grid: {
-            line: {
-              stroke: scatterColors.line,
-            },
-          },
-          crosshair: {
-            line: {
-              stroke: scatterColors.soft,
-              strokeWidth: 1,
-              strokeOpacity: 0.5,
-            },
-          },
-        }}
-        colors={({ serieId }: { serieId: string | number }) => {
-          const zone = String(serieId);
-          return isScatterZone(zone) ? scatterZoneColors[zone] : scatterColors.neutral;
-        }}
-        nodeSize={10}
-        useMesh={false}
-        layers={[
-          'grid',
-          'axes',
-          thresholdLayer,
-          'nodes',
-          'legends',
-          'annotations',
-        ]}
-        tooltip={({ node }: { node: ScatterPlotNodeData<ScatterDatum> }) => (
-          <AgingScatterTooltipCard datum={node.data} ageDays={node.xValue} />
+    <div style={{ height, padding: '20px 20px 52px 50px' }}>
+      <div style={{ height: '100%', position: 'relative' }}>
+        <ScatterSvg {...props} onHover={setHovered} />
+        {hovered && series.some((s) => s.data.includes(hovered.datum)) && (
+          <div
+            role="tooltip"
+            style={{
+              position: 'absolute',
+              left: `clamp(min(50%, 9.75rem), ${hovered.x}, max(50%, 100% - 9.75rem))`,
+              top: `${hovered.y}%`,
+              transform: hovered.y > 50
+                ? 'translate(-50%, calc(-100% - 0.85rem))'
+                : 'translate(-50%, 0.85rem)',
+              pointerEvents: 'none',
+              zIndex: 1,
+            }}
+          >
+            <AgingScatterTooltipCard datum={hovered.datum} ageDays={hovered.datum.x} />
+          </div>
         )}
-        onClick={(node: ScatterPlotNodeData<ScatterDatum>) => {
-          onItemSelect?.(node.data.workItemId, node.data.issueKey);
-        }}
-        ariaLabel="Aging scatter plot"
-      />
+      </div>
     </div>
   );
-}
+});
+
+// Percentages keep the axes and points aligned on resize without scaling text or dot radii.
+const ScatterSvg = memo(function ScatterSvg({
+  viewModel: { series, agingModel },
+  onItemSelect,
+  onHover,
+}: AgingScatterPlotProps & { onHover: (point: HoveredPoint | null) => void }) {
+  const [focusedOrdinal, setFocusedOrdinal] = useState(0);
+  let maxAge = 1;
+  let maxOrdinal = 0;
+  for (const group of series) {
+    for (const datum of group.data) {
+      maxAge = Math.max(maxAge, datum.x);
+      maxOrdinal = Math.max(maxOrdinal, datum.y);
+    }
+  }
+
+  // Round to a 1, 2 or 5 interval with no more than eight divisions.
+  const interval = maxAge / 8;
+  const magnitude = 10 ** Math.floor(Math.log10(interval));
+  const ratio = interval / magnitude;
+  const step = magnitude * (ratio <= 1 ? 1 : ratio <= 2 ? 2 : ratio <= 5 ? 5 : 10);
+  const divisions = Math.ceil(maxAge / step);
+  const maxDays = divisions * step;
+  const xForDays = (days: number) => `${(days / maxDays) * 100}%`;
+  const thresholds = [
+    { value: agingModel.p50, label: 'p50', color: scatterColors.positive },
+    { value: agingModel.p70, label: 'p70', color: scatterColors.warning },
+    { value: agingModel.p85, label: 'p85', color: scatterColors.danger },
+  ];
+
+  return (
+    <svg
+      width="100%"
+      height="100%"
+      role="group"
+      aria-label="Aging scatter plot"
+      aria-description="Use the arrow keys to move between work items."
+      style={{ display: 'block', overflow: 'visible' }}
+      fontSize={12}
+      fill={scatterColors.soft}
+    >
+      <line x2="100%" y1="100%" y2="100%" stroke={scatterColors.line} />
+      {Array.from({ length: divisions + 1 }, (_, index) => {
+        const x = xForDays(index * step);
+        return (
+          <g key={index}>
+            <line x1={x} x2={x} y2="100%" stroke={scatterColors.line} />
+            <text x={x} y="100%" dy={19} textAnchor="middle">
+              {(index * step).toFixed(step < 1 ? 1 : 0)}
+            </text>
+          </g>
+        );
+      })}
+      <text x="50%" y="100%" dy={42} textAnchor="middle">Working days since started</text>
+      {thresholds.map(({ value, label, color }) => {
+        if (value <= 0 || value > maxDays) return null;
+        const x = xForDays(value);
+        return (
+          <g key={label}>
+            <line x1={x} x2={x} y2="100%" stroke={color} strokeWidth={1.5} strokeDasharray="4 3" opacity={0.75} />
+            <text x={x} dx={3} y={14} fontSize={10} fill={color} opacity={0.9}>{label}</text>
+          </g>
+        );
+      })}
+      {series.map((group) => group.data.map((datum) => {
+        const x = xForDays(datum.x);
+        // Leave one ordinal below the last point, matching a Y domain starting at -1.
+        const y = ((maxOrdinal - datum.y) / (maxOrdinal + 1)) * 100;
+        const show = () => onHover({ datum, x, y });
+        const select = () => onItemSelect?.(datum.workItemId, datum.issueKey);
+        return (
+          <circle
+            key={datum.workItemId}
+            cx={x}
+            cy={`${y}%`}
+            r={5}
+            fill={scatterZoneColors[datum.agingZone]}
+            role={onItemSelect ? 'button' : undefined}
+            data-ordinal={datum.y}
+            tabIndex={datum.y === Math.min(focusedOrdinal, maxOrdinal) ? 0 : -1}
+            aria-label={`${datum.issueKey}: ${datum.x.toFixed(1)} working days`}
+            style={{ cursor: onItemSelect ? 'pointer' : 'default' }}
+            onMouseEnter={show}
+            onMouseLeave={() => onHover(null)}
+            onFocus={() => {
+              setFocusedOrdinal(datum.y);
+              show();
+            }}
+            onBlur={() => onHover(null)}
+            onClick={select}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                select();
+                return;
+              }
+              const forward = event.key === 'ArrowUp' || event.key === 'ArrowRight';
+              if (!forward && event.key !== 'ArrowDown' && event.key !== 'ArrowLeft') return;
+              event.preventDefault();
+              const next = datum.y + (forward ? 1 : -1);
+              event.currentTarget.ownerSVGElement
+                ?.querySelector<SVGCircleElement>(`circle[data-ordinal="${next}"]`)?.focus();
+            }}
+          />
+        );
+      }))}
+    </svg>
+  );
+});
 
 function TooltipStat({
   label,

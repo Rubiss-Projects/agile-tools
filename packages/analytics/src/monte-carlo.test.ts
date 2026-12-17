@@ -1,7 +1,44 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { runEpicForecast } from './monte-carlo.js';
 
 describe('runEpicForecast', () => {
+  it('carries spare throughput across epics and starts each trial afresh', ({ onTestFinished }) => {
+    // The first trial loses a day before completing three stories. The second starts immediately.
+    const random = vi.spyOn(crypto, 'getRandomValues').mockImplementation((draws) => {
+      if (draws instanceof Uint32Array) {
+        draws.fill(2 ** 31);
+        draws[0] = 2 ** 32 - 1; // Outside the three equally sized buckets.
+        draws[1] = 0;
+      }
+      return draws;
+    });
+    onTestFinished(() => random.mockRestore());
+
+    const { results } = runEpicForecast({
+      historicalDailyThroughput: [0, 3, 1],
+      sampleSize: 3,
+      iterations: 2,
+      referenceDate: new Date('2026-01-05T12:00:00Z'),
+      confidenceLevels: [25, 75],
+      targets: [1, 2, 1].map((remainingStoryCount, index) => ({
+        id: String(index),
+        jiraIssueKey: `PROJ-${index + 1}`,
+        summary: `Epic ${index + 1}`,
+        dueDate: index === 0 ? '2026-01-06' : '2026-01-07',
+        targetDays: index === 0 ? 1 : 2,
+        remainingStoryCount,
+      })),
+    });
+
+    expect(results.map((epic) => epic.completionChance)).toEqual([50, 100, 50]);
+    expect(results.map((epic) => epic.completionDatePercentiles.map((p) => p.completionDate)))
+      .toEqual([
+        ['2026-01-06', '2026-01-07'],
+        ['2026-01-06', '2026-01-07'],
+        ['2026-01-07', '2026-01-08'],
+      ]);
+  });
+
   it('evaluates due-date confidence against cumulative sequential epic scope', () => {
     const result = runEpicForecast({
       historicalDailyThroughput: [1],

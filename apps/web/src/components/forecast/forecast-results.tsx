@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { ForecastResponse, ForecastResult } from '@agile-tools/shared/contracts/forecast';
 import type { ForecastRequest } from '@agile-tools/shared/contracts/forecast';
-import { formatSampleWindowLabel } from '@agile-tools/shared';
+import { formatSampleWindowLabel } from '@agile-tools/shared/sample-window';
 import {
   buttonStyle,
   codeStyle,

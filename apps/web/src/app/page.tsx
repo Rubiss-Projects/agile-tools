@@ -1,4 +1,5 @@
 import { SignInButton, SignUpButton } from '@clerk/nextjs';
+import Link from 'next/link';
 import { getPrismaClient, listFlowScopes, listJiraConnections } from '@agile-tools/db';
 import { getAuthProvider, isHostedModeFromEnv } from '@agile-tools/shared';
 import { getWorkspaceContext } from '@/server/auth';
@@ -143,7 +144,7 @@ export default async function HomePage() {
                 ]
               : []),
           ].map((entry) => (
-            <a
+            <Link
               key={entry.title}
               href={entry.href}
               style={{
@@ -155,7 +156,7 @@ export default async function HomePage() {
             >
               <h2 style={{ ...sectionTitleStyle, fontSize: '1.3rem' }}>{entry.title}</h2>
               <p style={{ ...sectionCopyStyle, marginTop: '0.5rem' }}>{entry.description}</p>
-            </a>
+            </Link>
           ))}
         </section>
       </main>
@@ -203,7 +204,7 @@ export default async function HomePage() {
         </p>
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '1.25rem' }}>
           {ctx.role === 'admin' && (
-            <a
+            <Link
               href="/admin/jira"
               style={{
                 ...buttonStyle('primary'),
@@ -213,7 +214,7 @@ export default async function HomePage() {
               }}
             >
               Open Jira setup
-            </a>
+            </Link>
           )}
           {demoEnabled && (
             <LocalBootstrapForm

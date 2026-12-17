@@ -57,6 +57,36 @@ export interface FlowAnalyticsViewModel {
   syncedAt: string;
 }
 
+/** Hold review includes off-board items, so only issue type applies to that list. */
+export function filterFlowAnalytics(
+  response: FlowAnalyticsResponse,
+  filters: {
+    issueTypeIds: string[];
+    statusIds: string[];
+    agingOnly: boolean;
+    onHoldOnly: boolean;
+  },
+): FlowAnalyticsResponse {
+  const { issueTypeIds, statusIds, agingOnly, onHoldOnly } = filters;
+  if (!issueTypeIds.length && !statusIds.length && !agingOnly && !onHoldOnly) return response;
+
+  const points = response.points.filter((point) =>
+    (!issueTypeIds.length || (point.issueTypeId !== undefined && issueTypeIds.includes(point.issueTypeId))) &&
+    (!statusIds.length || (point.currentStatusId !== undefined && statusIds.includes(point.currentStatusId))) &&
+    (!agingOnly || point.agingZone !== 'normal') &&
+    (!onHoldOnly || point.onHoldNow),
+  );
+  return {
+    ...response,
+    points,
+    sampleSize: points.length,
+    ...(issueTypeIds.length && response.holdItems ? {
+      holdItems: response.holdItems.filter((item) =>
+        item.issueTypeId !== undefined && issueTypeIds.includes(item.issueTypeId)),
+    } : {}),
+  };
+}
+
 /**
  * Shape a FlowAnalyticsResponse into the view model consumed by
  * AgingScatterPlot.
